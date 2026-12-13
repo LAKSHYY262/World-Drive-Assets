@@ -3,7 +3,11 @@
   if (window.worldDriveStarted) return;
   window.worldDriveStarted = true;
 
-  const BASE = "https://raw.githubusercontent.com/LAKSHYY262/World-Drive-Assets/main/";
+  // =====================================
+  // WORLD DRIVE — FIXED ASSET LOADING
+  // =====================================
+
+  const BASE = "https://cdn.jsdelivr.net/gh/LAKSHYY262/World-Drive-Assets@main/";
 
   const VEHICLES = {
     "SPORTS CAR": "black-sports-car.glb",
@@ -41,6 +45,7 @@
 
   let scene, camera, renderer, loader, clock;
   let player, vehicleModel, fallbackBody = null;
+
   let selectedVehicle = "SPORTS CAR";
   let selectedMode = "OPEN WORLD";
   let cameraMode = "chase";
@@ -72,6 +77,7 @@
   const trafficCars = [];
   const vehicleWheels = [];
   const headlights = [];
+
   const $ = id => document.getElementById(id);
   const cameraTarget = new THREE.Vector3();
 
@@ -542,7 +548,7 @@
   }
 
   // =====================================
-  // MODEL LOADER — TIMEOUT + CACHE
+  // MODEL LOADER — CDN + TIMEOUT
   // =====================================
 
   function loadModel(file) {
@@ -558,11 +564,12 @@
         delete modelCache[file];
 
         reject(new Error("Model loading timeout: " + file));
-      }, 20000);
+      }, 45000);
+
+      const url = BASE + encodeURIComponent(file);
 
       loader.load(
-        BASE + encodeURIComponent(file),
-
+        url,
         gltf => {
           if (finished) return;
 
@@ -580,9 +587,15 @@
 
           resolve(model);
         },
-
-        undefined,
-
+        progress => {
+          if (progress.total && $("loadStatus")) {
+            const percent = Math.round(
+              progress.loaded / progress.total * 100
+            );
+            $("loadStatus").textContent =
+              "Downloading " + file + " — " + percent + "%";
+          }
+        },
         error => {
           if (finished) return;
 
@@ -590,7 +603,7 @@
           clearTimeout(timer);
           delete modelCache[file];
 
-          console.warn("Could not load:", file, error);
+          console.warn("Could not load model:", file, error);
           reject(error);
         }
       );
@@ -621,13 +634,20 @@
   }
 
   // =====================================
-  // LOAD CITY — PARALLEL LOADING
+  // LOAD CITY — VEHICLE FIRST
   // =====================================
 
   async function loadCity() {
-    $("loadStatus").textContent = "Loading buildings and streets...";
+    const status = $("loadStatus");
 
     try {
+      status.textContent = "Loading your vehicle...";
+
+      // Load car before buildings
+      await selectVehicle(selectedVehicle);
+
+      status.textContent = "Vehicle ready. Loading city...";
+
       let completed = 0;
 
       const results = await Promise.all(
@@ -636,18 +656,17 @@
             const model = await loadModel(file);
             completed++;
 
-            $("loadStatus").textContent =
+            status.textContent =
               "Loading city... " + completed + "/" + BUILDINGS.length;
 
             return model;
-
           } catch (error) {
             completed++;
 
-            $("loadStatus").textContent =
+            status.textContent =
               "Loading city... " + completed + "/" + BUILDINGS.length;
 
-            console.warn("Building skipped:", file);
+            console.warn("Building skipped:", file, error);
             return null;
           }
         })
@@ -698,14 +717,12 @@
         count++;
       }
 
-      $("loadStatus").textContent =
-        count + " buildings loaded. Preparing vehicle...";
-
-      await selectVehicle(selectedVehicle);
+      status.textContent =
+        count + " buildings loaded. World ready!";
 
     } catch (error) {
-      console.error("City loading error:", error);
-
+      console.error("World loading error:", error);
+      status.textContent = "Some assets could not load.";
     } finally {
       $("loading").style.display = "none";
     }
@@ -822,6 +839,7 @@
     const a = new THREE.SpotLight(
       0xe6f5ff, 0, 90, Math.PI / 5, 0.35, 1.4
     );
+
     const b = new THREE.SpotLight(
       0xe6f5ff, 0, 90, Math.PI / 5, 0.35, 1.4
     );
@@ -1022,6 +1040,7 @@
       cameraTarget.x += forwardX * 10;
       cameraTarget.y += 1.4;
       cameraTarget.z += forwardZ * 10;
+
     } else {
       const distance = 10;
       const height = 4.2;
@@ -1064,7 +1083,11 @@
 
   function selectMode(mode) {
     selectedMode = mode;
-    $("hudMode").textContent = mode;
+
+    if ($("hudMode")) {
+      $("hudMode").textContent = mode;
+    }
+
     setNight(mode === "NIGHT DRIVE");
   }
 
@@ -1192,7 +1215,7 @@
   }
 
   // =====================================
-  // TOUCH + BUTTON CONTROLS
+  // TOUCH CONTROLS
   // =====================================
 
   function bindHold(id, property) {
