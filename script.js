@@ -542,16 +542,33 @@
   }
 
   // =====================================
-  // MODEL LOADER
+  // MODEL LOADER — TIMEOUT + CACHE
   // =====================================
 
   function loadModel(file) {
     if (modelCache[file]) return modelCache[file];
 
     modelCache[file] = new Promise((resolve, reject) => {
+      let finished = false;
+
+      const timer = setTimeout(() => {
+        if (finished) return;
+
+        finished = true;
+        delete modelCache[file];
+
+        reject(new Error("Model loading timeout: " + file));
+      }, 20000);
+
       loader.load(
         BASE + encodeURIComponent(file),
+
         gltf => {
+          if (finished) return;
+
+          finished = true;
+          clearTimeout(timer);
+
           const model = gltf.scene;
 
           model.traverse(obj => {
@@ -563,8 +580,16 @@
 
           resolve(model);
         },
+
         undefined,
+
         error => {
+          if (finished) return;
+
+          finished = true;
+          clearTimeout(timer);
+          delete modelCache[file];
+
           console.warn("Could not load:", file, error);
           reject(error);
         }
@@ -596,74 +621,94 @@
   }
 
   // =====================================
-  // LOAD CITY
+  // LOAD CITY — PARALLEL LOADING
   // =====================================
 
   async function loadCity() {
     $("loadStatus").textContent = "Loading buildings and streets...";
 
-    const loaded = [];
+    try {
+      let completed = 0;
 
-    for (const file of BUILDINGS) {
-      try {
-        loaded.push(await loadModel(file));
-      } catch (e) {
-        console.warn("Building skipped:", file);
-      }
-    }
+      const results = await Promise.all(
+        BUILDINGS.map(async file => {
+          try {
+            const model = await loadModel(file);
+            completed++;
 
-    let count = 0;
+            $("loadStatus").textContent =
+              "Loading city... " + completed + "/" + BUILDINGS.length;
 
-    [-150, -50, 50, 150].forEach(x => {
-      [-150, -50, 50, 150].forEach(z => {
-        if (!loaded.length) return;
+            return model;
 
-        const model = loaded[Math.floor(Math.random() * loaded.length)];
-        const building = prepareBuilding(model, 16 + Math.random() * 24);
+          } catch (error) {
+            completed++;
 
-        building.position.x += x + (Math.random() - 0.5) * 9;
-        building.position.z += z + (Math.random() - 0.5) * 9;
-        building.scale.multiplyScalar(0.85 + Math.random() * 0.3);
+            $("loadStatus").textContent =
+              "Loading city... " + completed + "/" + BUILDINGS.length;
+
+            console.warn("Building skipped:", file);
+            return null;
+          }
+        })
+      );
+
+      const loaded = results.filter(Boolean);
+
+      let count = 0;
+
+      [-150, -50, 50, 150].forEach(x => {
+        [-150, -50, 50, 150].forEach(z => {
+          if (!loaded.length) return;
+
+          const model = loaded[Math.floor(Math.random() * loaded.length)];
+          const building = prepareBuilding(model, 16 + Math.random() * 24);
+
+          building.position.x += x + (Math.random() - 0.5) * 9;
+          building.position.z += z + (Math.random() - 0.5) * 9;
+          building.scale.multiplyScalar(0.85 + Math.random() * 0.3);
+
+          scene.add(building);
+          buildingBoxes.push(new THREE.Box3().setFromObject(building));
+          count++;
+        });
+      });
+
+      for (let i = 0; i < 18 && loaded.length; i++) {
+        const building = prepareBuilding(
+          loaded[i % loaded.length],
+          28 + Math.random() * 45
+        );
+
+        const side = i % 4;
+        const distance = 220 + Math.random() * 100;
+
+        if (side === 0) {
+          building.position.set(distance, 0, Math.random() * 450 - 225);
+        } else if (side === 1) {
+          building.position.set(-distance, 0, Math.random() * 450 - 225);
+        } else if (side === 2) {
+          building.position.set(Math.random() * 450 - 225, 0, distance);
+        } else {
+          building.position.set(Math.random() * 450 - 225, 0, -distance);
+        }
 
         scene.add(building);
         buildingBoxes.push(new THREE.Box3().setFromObject(building));
         count++;
-      });
-    });
-
-    for (let i = 0; i < 18 && loaded.length; i++) {
-      const building = prepareBuilding(
-        loaded[i % loaded.length],
-        28 + Math.random() * 45
-      );
-
-      const side = i % 4;
-      const distance = 220 + Math.random() * 100;
-
-      if (side === 0) {
-        building.position.set(distance, 0, Math.random() * 450 - 225);
-      }
-      if (side === 1) {
-        building.position.set(-distance, 0, Math.random() * 450 - 225);
-      }
-      if (side === 2) {
-        building.position.set(Math.random() * 450 - 225, 0, distance);
-      }
-      if (side === 3) {
-        building.position.set(Math.random() * 450 - 225, 0, -distance);
       }
 
-      scene.add(building);
-      buildingBoxes.push(new THREE.Box3().setFromObject(building));
-      count++;
+      $("loadStatus").textContent =
+        count + " buildings loaded. Preparing vehicle...";
+
+      await selectVehicle(selectedVehicle);
+
+    } catch (error) {
+      console.error("City loading error:", error);
+
+    } finally {
+      $("loading").style.display = "none";
     }
-
-    $("loadStatus").textContent =
-      count + " buildings loaded. Preparing vehicle...";
-
-    await selectVehicle(selectedVehicle);
-
-    $("loading").style.display = "none";
   }
 
   // =====================================
