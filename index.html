@@ -1,0 +1,96 @@
+
+<div id="loading">
+  <h2>WORLD DRIVE</h2>
+  <div class="loader"></div>
+  <p id="loadStatus">Loading city...</p>
+  <div class="load-track"><div id="loadBar"></div></div>
+</div>
+
+<div id="menu">
+  <div class="brand">THE OG LAKSHAYDEEP PRESENTS</div>
+  <h1>WORLD <span>DRIVE</span></h1>
+  <p class="tagline">BUILD YOUR WORLD • DRIVE YOUR RULES</p>
+
+  <div class="menu-panel">
+    <h3>SELECT YOUR VEHICLE</h3>
+    <div id="vehicleGrid">
+     
+      <button class="vehicle" data-car="SPORTS CAR">SPORTS CAR</button>
+      <button class="vehicle" data-car="BLACK CAR">BLACK CAR</button>
+      <button class="vehicle" data-car="STREET BIKE">STREET BIKE</button>
+    </div>
+
+    <h3>SELECT GAME MODE</h3>
+    <div id="modeGrid">
+      <button class="mode active" data-mode="OPEN WORLD">OPEN WORLD</button>
+      <button class="mode" data-mode="NIGHT DRIVE">NIGHT DRIVE</button>
+      <button class="mode" data-mode="DRIFT CHALLENGE">DRIFT CHALLENGE</button>
+    </div>
+
+    <button id="startGame">START DRIVING</button>
+  </div>
+
+  <div class="footer">EXPLORE • DRIVE • EXPERIENCE</div>
+</div>
+
+<div id="gameCanvas"></div>
+
+<div id="gameUI" class="hidden">
+  <div id="hud">
+    <div>
+      <div id="hudVehicle">SCORPIO N</div>
+      <div id="hudMode">OPEN WORLD</div>
+    </div>
+
+    <div class="hudButtons">
+      <button id="garageBtn">GARAGE</button>
+      <button id="lightBtn">LIGHTS ON</button>
+      <button id="nightBtn">NIGHT MODE</button>
+      <button id="quitBtn">QUIT</button>
+    </div>
+
+    <div id="speedBox">
+      <b id="speed">0</b>
+      <span>KM/H</span>
+    </div>
+  </div>
+
+<div id="musicBox">
+  <div class="music-title">WORLD DRIVE RADIO</div>
+  <div id="trackName">No track playing</div>
+  <div class="music-buttons">
+    <button id="musicPrev">PREV</button>
+    <button id="musicToggle">PLAY</button>
+    <button id="musicNext">NEXT</button>
+  </div>
+  <input id="volume" type="range" min="0" max="1" step="0.05" value="0.5">
+</div>
+<audio id="music" preload="none"></audio>
+
+  <div id="cameraControls">
+    <button class="cam active" data-camera="chase">CHASE</button>
+    <button class="cam" data-camera="hood">HOOD</button>
+    <button class="cam" data-camera="cockpit">COCKPIT</button>
+  </div>
+
+  <div id="driveControls">
+    <div class="steering">
+      <button id="left">◀</button>
+      <button id="right">▶</button>
+    </div>
+
+    <div class="pedals">
+      <button id="brake">BRAKE</button>
+      <button id="accelerate">ACCELERATE</button>
+      <button id="nitro">NITRO</button>
+      <button id="drift">DRIFT</button>
+    </div>
+  </div>
+
+  <div id="helpText">
+    W A S D / ARROW KEYS • SHIFT NITRO • SPACE DRIFT
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/js/loaders/GLTFLoader.js"></script>
