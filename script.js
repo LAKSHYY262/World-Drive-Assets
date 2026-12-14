@@ -3,11 +3,7 @@
   if (window.worldDriveStarted) return;
   window.worldDriveStarted = true;
 
-  // =====================================
-  // WORLD DRIVE — FIXED ASSET LOADING
-  // =====================================
-
-  const BASE = "https://cdn.jsdelivr.net/gh/LAKSHYY262/World-Drive-Assets@main/";
+  const BASE = "https://raw.githubusercontent.com/LAKSHYY262/World-Drive-Assets/main/";
 
   const VEHICLES = {
     "SPORTS CAR": "black-sports-car.glb",
@@ -45,7 +41,6 @@
 
   let scene, camera, renderer, loader, clock;
   let player, vehicleModel, fallbackBody = null;
-
   let selectedVehicle = "SPORTS CAR";
   let selectedMode = "OPEN WORLD";
   let cameraMode = "chase";
@@ -77,28 +72,25 @@
   const trafficCars = [];
   const vehicleWheels = [];
   const headlights = [];
-
   const $ = id => document.getElementById(id);
   const cameraTarget = new THREE.Vector3();
 
-  // =====================================
   // MUSIC
-  // =====================================
-
   const audio = $("music");
   let trackIndex = 0;
   let musicPlaying = false;
+  let musicRequestId = 0;
 
   function showTrack() {
     if ($("trackName")) {
-      $("trackName").textContent =
-        TRACKS[trackIndex].replace(".mp3", "");
+      $("trackName").textContent = TRACKS[trackIndex].replace(".mp3", "");
     }
   }
 
-  function playTrack(index) {
+  async function playTrack(index) {
     if (!audio) return;
 
+    const requestId = ++musicRequestId;
     trackIndex = (index + TRACKS.length) % TRACKS.length;
 
     const encodedName = TRACKS[trackIndex]
@@ -106,82 +98,101 @@
       .map(part => encodeURIComponent(part))
       .join("/");
 
+    musicPlaying = false;
     audio.pause();
     audio.src = BASE + encodedName;
+    audio.volume = $("volume") ? Number($("volume").value) : 0.5;
     audio.load();
-
-    audio.volume = $("volume")
-      ? Number($("volume").value)
-      : 0.5;
-
     showTrack();
 
-    audio.play().then(() => {
+    try {
+      await audio.play();
+
+      if (requestId !== musicRequestId) return;
+
       musicPlaying = true;
-      if ($("musicToggle")) {
-        $("musicToggle").textContent = "PAUSE";
-      }
-    }).catch(error => {
+      if ($("musicToggle")) $("musicToggle").textContent = "PAUSE";
+    } catch (error) {
+      if (requestId !== musicRequestId) return;
+
       musicPlaying = false;
-      if ($("musicToggle")) {
-        $("musicToggle").textContent = "PLAY";
+      if ($("musicToggle")) $("musicToggle").textContent = "PLAY";
+
+      if (error && error.name !== "AbortError") {
+        console.warn("Music could not start:", error);
+        if ($("trackName")) {
+          $("trackName").textContent =
+            "Tap PLAY again • " + TRACKS[trackIndex].replace(".mp3", "");
+        }
       }
-      console.error("Music playback failed:", error);
-    });
+    }
   }
 
   function setupMusic() {
-    if (!audio) return;
+    if (!audio) {
+      console.warn("Music element #music was not found.");
+      return;
+    }
 
     showTrack();
 
     audio.addEventListener("error", () => {
+      musicPlaying = false;
+      if ($("musicToggle")) $("musicToggle").textContent = "PLAY";
       console.error("MP3 loading failed:", audio.currentSrc, audio.error);
-      if ($("trackName")) {
-        $("trackName").textContent = "TRACK LOAD ERROR";
-      }
+      if ($("trackName")) $("trackName").textContent = "TRACK LOAD ERROR";
     });
 
-    $("musicToggle")?.addEventListener("click", () => {
-      if (musicPlaying) {
+    audio.addEventListener("play", () => {
+      musicPlaying = true;
+      if ($("musicToggle")) $("musicToggle").textContent = "PAUSE";
+    });
+
+    audio.addEventListener("pause", () => {
+      if (audio.ended) return;
+      musicPlaying = false;
+      if ($("musicToggle")) $("musicToggle").textContent = "PLAY";
+    });
+
+    $("musicToggle")?.addEventListener("click", async () => {
+      if (musicPlaying && !audio.paused) {
+        ++musicRequestId;
         audio.pause();
-        musicPlaying = false;
-        $("musicToggle").textContent = "PLAY";
-      } else {
-        if (!audio.src) {
-          playTrack(trackIndex);
-        } else {
-          audio.play().then(() => {
-            musicPlaying = true;
-            $("musicToggle").textContent = "PAUSE";
-          }).catch(error => {
-            console.error("Music playback failed:", error);
-          });
+        return;
+      }
+
+      if (!audio.src) {
+        await playTrack(trackIndex);
+        return;
+      }
+
+      const requestId = ++musicRequestId;
+
+      try {
+        await audio.play();
+        if (requestId === musicRequestId) {
+          musicPlaying = true;
+          $("musicToggle").textContent = "PAUSE";
+        }
+      } catch (error) {
+        if (requestId === musicRequestId && error?.name !== "AbortError") {
+          console.warn("Music playback failed:", error);
+          if ($("musicToggle")) $("musicToggle").textContent = "PLAY";
         }
       }
     });
 
-    $("musicNext")?.addEventListener("click", () => {
-      playTrack(trackIndex + 1);
-    });
-
-    $("musicPrev")?.addEventListener("click", () => {
-      playTrack(trackIndex - 1);
-    });
+    $("musicNext")?.addEventListener("click", () => playTrack(trackIndex + 1));
+    $("musicPrev")?.addEventListener("click", () => playTrack(trackIndex - 1));
 
     $("volume")?.addEventListener("input", () => {
       audio.volume = Number($("volume").value);
     });
 
-    audio.addEventListener("ended", () => {
-      playTrack(trackIndex + 1);
-    });
+    audio.addEventListener("ended", () => playTrack(trackIndex + 1));
   }
 
-  // =====================================
   // INITIALIZE
-  // =====================================
-
   function init() {
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0x9bb7ca);
@@ -194,16 +205,20 @@
       1600
     );
 
+    const isSmallScreen = window.innerWidth < 700;
+
     renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: !isSmallScreen,
       powerPreference: "high-performance",
       stencil: false
     });
 
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio || 1, isSmallScreen ? 1 : 1.15)
+    );
+
+    renderer.shadowMap.enabled = false;
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.1;
@@ -237,19 +252,16 @@
     });
   }
 
-  // =====================================
   // LIGHTING
-  // =====================================
-
   function addLighting() {
     const hemi = new THREE.HemisphereLight(0xd8edff, 0x39404a, 2.0);
     scene.add(hemi);
 
     const sun = new THREE.DirectionalLight(0xffedcf, 3.2);
     sun.position.set(-130, 190, 100);
-    sun.castShadow = true;
+    sun.castShadow = false;
 
-    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.mapSize.set(512, 512);
     sun.shadow.camera.left = -220;
     sun.shadow.camera.right = 220;
     sun.shadow.camera.top = 220;
@@ -267,10 +279,7 @@
     scene.add(fill);
   }
 
-  // =====================================
   // GROUND
-  // =====================================
-
   function createGround() {
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(900, 900),
@@ -283,10 +292,7 @@
     scene.add(ground);
   }
 
-  // =====================================
   // ROADS
-  // =====================================
-
   function createRoadNetwork() {
     const group = new THREE.Group();
 
@@ -354,10 +360,7 @@
     scene.add(group);
   }
 
-  // =====================================
   // TRAFFIC
-  // =====================================
-
   function createTrafficCar(color, axis, road, direction, position) {
     const car = new THREE.Group();
 
@@ -466,10 +469,7 @@
     });
   }
 
-  // =====================================
   // STREET DETAILS
-  // =====================================
-
   function addStreetLight(x, z, poleMat, lampMat) {
     const group = new THREE.Group();
 
@@ -547,63 +547,28 @@
     }
   }
 
-  // =====================================
-  // MODEL LOADER — CDN + TIMEOUT
-  // =====================================
-
+  // MODEL LOADER
   function loadModel(file) {
     if (modelCache[file]) return modelCache[file];
 
     modelCache[file] = new Promise((resolve, reject) => {
-      let finished = false;
-
-      const timer = setTimeout(() => {
-        if (finished) return;
-
-        finished = true;
-        delete modelCache[file];
-
-        reject(new Error("Model loading timeout: " + file));
-      }, 45000);
-
-      const url = BASE + encodeURIComponent(file);
-
       loader.load(
-        url,
+        BASE + encodeURIComponent(file),
         gltf => {
-          if (finished) return;
-
-          finished = true;
-          clearTimeout(timer);
-
           const model = gltf.scene;
 
           model.traverse(obj => {
             if (obj.isMesh) {
-              obj.castShadow = true;
-              obj.receiveShadow = true;
+              obj.castShadow = false;
+              obj.receiveShadow = false;
             }
           });
 
           resolve(model);
         },
-        progress => {
-          if (progress.total && $("loadStatus")) {
-            const percent = Math.round(
-              progress.loaded / progress.total * 100
-            );
-            $("loadStatus").textContent =
-              "Downloading " + file + " — " + percent + "%";
-          }
-        },
+        undefined,
         error => {
-          if (finished) return;
-
-          finished = true;
-          clearTimeout(timer);
-          delete modelCache[file];
-
-          console.warn("Could not load model:", file, error);
+          console.warn("Could not load:", file, error);
           reject(error);
         }
       );
@@ -633,52 +598,103 @@
     return clone;
   }
 
-  // =====================================
-  // LOAD CITY — VEHICLE FIRST
-  // =====================================
+  // PROCEDURAL BACKUP BUILDINGS
+  function addBackupBuilding(x, z, height, index) {
+    const width = 12 + (index % 4) * 2;
+    const depth = 12 + (index % 3) * 2;
+    const colors = [0x566575, 0x6d747d, 0x7b6e62, 0x485b68, 0x777b83];
 
+    const material = new THREE.MeshStandardMaterial({
+      color: colors[index % colors.length],
+      roughness: 0.9,
+      metalness: 0.05
+    });
+
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(width, height, depth),
+      material
+    );
+    body.position.set(x, height / 2, z);
+    body.castShadow = false;
+    body.receiveShadow = false;
+    scene.add(body);
+
+    const roof = new THREE.Mesh(
+      new THREE.BoxGeometry(width * 1.04, 1.1, depth * 1.04),
+      new THREE.MeshStandardMaterial({ color: 0x303943, roughness: 0.95 })
+    );
+    roof.position.set(x, height + 0.55, z);
+    scene.add(roof);
+
+    buildingBoxes.push(new THREE.Box3().setFromObject(body));
+  }
+
+  function addBackupCity() {
+    let index = 0;
+
+    [-150, -50, 50, 150].forEach(x => {
+      [-150, -50, 50, 150].forEach(z => {
+        if (Math.abs(x) < 20 && Math.abs(z) < 35) return;
+
+        const height = 20 + ((index * 17) % 35);
+
+        addBackupBuilding(
+          x + (Math.random() - 0.5) * 8,
+          z + (Math.random() - 0.5) * 8,
+          height,
+          index++
+        );
+      });
+    });
+
+    for (let i = 0; i < 16; i++) {
+      const side = i % 4;
+      const distance = 220 + Math.random() * 75;
+      let x, z;
+
+      if (side === 0) {
+        x = distance; z = Math.random() * 450 - 225;
+      } else if (side === 1) {
+        x = -distance; z = Math.random() * 450 - 225;
+      } else if (side === 2) {
+        x = Math.random() * 450 - 225; z = distance;
+      } else {
+        x = Math.random() * 450 - 225; z = -distance;
+      }
+
+      addBackupBuilding(x, z, 28 + Math.random() * 42, index++);
+    }
+  }
+
+  // LOAD CITY
   async function loadCity() {
     const status = $("loadStatus");
+    if (status) status.textContent = "Building your city...";
 
-    try {
-      status.textContent = "Loading your vehicle...";
+    const loaded = [];
 
-      // Load car before buildings
-      await selectVehicle(selectedVehicle);
+    const timeout = ms => new Promise((_, reject) => {
+      setTimeout(() => reject(new Error("Model loading timeout")), ms);
+    });
 
-      status.textContent = "Vehicle ready. Loading city...";
+    const results = await Promise.allSettled(
+      BUILDINGS.map(file => Promise.race([loadModel(file), timeout(10000)]))
+    );
 
-      let completed = 0;
+    results.forEach((result, index) => {
+      if (result.status === "fulfilled") {
+        loaded.push(result.value);
+      } else {
+        console.warn("Building skipped:", BUILDINGS[index], result.reason);
+      }
+    });
 
-      const results = await Promise.all(
-        BUILDINGS.map(async file => {
-          try {
-            const model = await loadModel(file);
-            completed++;
+    let count = 0;
 
-            status.textContent =
-              "Loading city... " + completed + "/" + BUILDINGS.length;
-
-            return model;
-          } catch (error) {
-            completed++;
-
-            status.textContent =
-              "Loading city... " + completed + "/" + BUILDINGS.length;
-
-            console.warn("Building skipped:", file, error);
-            return null;
-          }
-        })
-      );
-
-      const loaded = results.filter(Boolean);
-
-      let count = 0;
-
+    if (loaded.length) {
       [-150, -50, 50, 150].forEach(x => {
         [-150, -50, 50, 150].forEach(z => {
-          if (!loaded.length) return;
+          if (Math.abs(x) < 20 && Math.abs(z) < 35) return;
 
           const model = loaded[Math.floor(Math.random() * loaded.length)];
           const building = prepareBuilding(model, 16 + Math.random() * 24);
@@ -687,13 +703,20 @@
           building.position.z += z + (Math.random() - 0.5) * 9;
           building.scale.multiplyScalar(0.85 + Math.random() * 0.3);
 
+          building.traverse(obj => {
+            if (obj.isMesh) {
+              obj.castShadow = false;
+              obj.receiveShadow = false;
+            }
+          });
+
           scene.add(building);
           buildingBoxes.push(new THREE.Box3().setFromObject(building));
           count++;
         });
       });
 
-      for (let i = 0; i < 18 && loaded.length; i++) {
+      for (let i = 0; i < 16; i++) {
         const building = prepareBuilding(
           loaded[i % loaded.length],
           28 + Math.random() * 45
@@ -702,36 +725,41 @@
         const side = i % 4;
         const distance = 220 + Math.random() * 100;
 
-        if (side === 0) {
-          building.position.set(distance, 0, Math.random() * 450 - 225);
-        } else if (side === 1) {
-          building.position.set(-distance, 0, Math.random() * 450 - 225);
-        } else if (side === 2) {
-          building.position.set(Math.random() * 450 - 225, 0, distance);
-        } else {
-          building.position.set(Math.random() * 450 - 225, 0, -distance);
-        }
+        if (side === 0) building.position.set(distance, 0, Math.random() * 450 - 225);
+        if (side === 1) building.position.set(-distance, 0, Math.random() * 450 - 225);
+        if (side === 2) building.position.set(Math.random() * 450 - 225, 0, distance);
+        if (side === 3) building.position.set(Math.random() * 450 - 225, 0, -distance);
+
+        building.traverse(obj => {
+          if (obj.isMesh) {
+            obj.castShadow = false;
+            obj.receiveShadow = false;
+          }
+        });
 
         scene.add(building);
         buildingBoxes.push(new THREE.Box3().setFromObject(building));
         count++;
       }
-
-      status.textContent =
-        count + " buildings loaded. World ready!";
-
-    } catch (error) {
-      console.error("World loading error:", error);
-      status.textContent = "Some assets could not load.";
-    } finally {
-      $("loading").style.display = "none";
+    } else {
+      console.warn("No external building models loaded. Creating backup city.");
+      addBackupCity();
+      count = buildingBoxes.length;
     }
+
+    if (status) {
+      status.textContent = count + " buildings ready. Preparing vehicle...";
+    }
+
+    await Promise.race([
+      selectVehicle(selectedVehicle),
+      new Promise(resolve => setTimeout(resolve, 9000))
+    ]);
+
+    if ($("loading")) $("loading").style.display = "none";
   }
 
-  // =====================================
   // PLAYER
-  // =====================================
-
   function createPlayer() {
     player = new THREE.Group();
     player.position.set(0, 0, 25);
@@ -805,8 +833,8 @@
 
       model.traverse(obj => {
         if (obj.isMesh) {
-          obj.castShadow = true;
-          obj.receiveShadow = true;
+          obj.castShadow = false;
+          obj.receiveShadow = false;
         }
       });
 
@@ -832,87 +860,92 @@
   }
 
   // =====================================
+  // COLLISION
+  // =====================================
+
+  function isBlocked(x, z) {
+    const playerBox = new THREE.Box3(
+      new THREE.Vector3(x - 1.2, 0, z - 2),
+      new THREE.Vector3(x + 1.2, 2, z + 2)
+    );
+
+    for (const box of buildingBoxes) {
+      if (playerBox.intersectsBox(box)) return true;
+    }
+
+    return false;
+  }
+
+  // =====================================
   // HEADLIGHTS
   // =====================================
 
   function createHeadlights() {
-    const a = new THREE.SpotLight(
-      0xe6f5ff, 0, 90, Math.PI / 5, 0.35, 1.4
-    );
+    headlights.length = 0;
 
-    const b = new THREE.SpotLight(
-      0xe6f5ff, 0, 90, Math.PI / 5, 0.35, 1.4
-    );
+    for (const x of [-0.65, 0.65]) {
+      const light = new THREE.SpotLight(
+        0xdcecff,
+        0,
+        65,
+        Math.PI / 7,
+        0.5,
+        1.5
+      );
 
-    a.position.set(-0.7, 1.2, 1.8);
-    b.position.set(0.7, 1.2, 1.8);
+      light.position.set(x, 1.15, -1.6);
+      light.target.position.set(x, 0.2, -22);
 
-    a.target.position.set(-0.7, 0, 25);
-    b.target.position.set(0.7, 0, 25);
+      player.add(light);
+      player.add(light.target);
 
-    player.add(a, b, a.target, b.target);
-    headlights.push(a, b);
+      headlights.push(light);
+    }
 
     updateHeadlights();
   }
 
   function updateHeadlights() {
     headlights.forEach(light => {
-      light.intensity = lightsOn && nightMode ? 3.2 : 0;
+      light.intensity = lightsOn ? (nightMode ? 3.2 : 1.1) : 0;
     });
   }
+
+  // =====================================
+  // NIGHT MODE
+  // =====================================
 
   function setNight(enabled) {
     nightMode = enabled;
 
     scene.background = new THREE.Color(
-      enabled ? 0x071323 : 0x9bb7ca
+      enabled ? 0x080f20 : 0x9bb7ca
     );
 
     scene.fog.color.set(
-      enabled ? 0x101b2c : 0x9aafbd
+      enabled ? 0x101a2b : 0x9aafbd
     );
 
-    scene.fog.density = enabled ? 0.0024 : 0.0011;
+    scene.fog.density = enabled ? 0.0017 : 0.0011;
+
+    scene.children.forEach(object => {
+      if (object.isHemisphereLight) {
+        object.intensity = enabled ? 0.35 : 2;
+      }
+
+      if (
+        object.isDirectionalLight &&
+        object.position.y > 100
+      ) {
+        object.intensity = enabled ? 0.25 : 3.2;
+      }
+    });
 
     updateHeadlights();
-  }
 
-  // =====================================
-  // COLLISION
-  // =====================================
-
-  function isTrafficBlocked(x, z) {
-    for (const car of trafficCars) {
-      const dx = Math.abs(x - car.position.x);
-      const dz = Math.abs(z - car.position.z);
-
-      const hit = car.userData.axis === "z"
-        ? dx < 2.4 && dz < 3.4
-        : dx < 3.4 && dz < 2.4;
-
-      if (hit) return true;
+    if ($("nightBtn")) {
+      $("nightBtn").textContent = enabled ? "DAY MODE" : "NIGHT MODE";
     }
-
-    return false;
-  }
-
-  function isBlocked(x, z) {
-    if (Math.abs(x) > 420 || Math.abs(z) > 420) return true;
-
-    const radius = selectedVehicle === "STREET BIKE" ? 0.9 : 1.5;
-    const length = selectedVehicle === "STREET BIKE" ? 1.6 : 2.5;
-
-    const carBox = new THREE.Box3(
-      new THREE.Vector3(x - radius, 0, z - length),
-      new THREE.Vector3(x + radius, 2.5, z + length)
-    );
-
-    if (buildingBoxes.some(box => carBox.intersectsBox(box))) {
-      return true;
-    }
-
-    return isTrafficBlocked(x, z);
   }
 
   // =====================================
@@ -935,13 +968,7 @@
     nitroActive = keys.shift || touch.nitro;
     driftActive = keys[" "] || touch.drift;
 
-    const steering = (right ? 1 : 0) - (left ? 1 : 0);
-
-    steerValue = THREE.MathUtils.lerp(
-      steerValue,
-      steering,
-      Math.min(1, delta * 9)
-    );
+    steerValue = (right ? 1 : 0) - (left ? 1 : 0);
 
     if (forward) {
       speed += (nitroActive ? 95 : 55) * delta;
@@ -1040,7 +1067,6 @@
       cameraTarget.x += forwardX * 10;
       cameraTarget.y += 1.4;
       cameraTarget.z += forwardZ * 10;
-
     } else {
       const distance = 10;
       const height = 4.2;
@@ -1083,11 +1109,7 @@
 
   function selectMode(mode) {
     selectedMode = mode;
-
-    if ($("hudMode")) {
-      $("hudMode").textContent = mode;
-    }
-
+    $("hudMode").textContent = mode;
     setNight(mode === "NIGHT DRIVE");
   }
 
@@ -1170,7 +1192,6 @@
 
     $("nightBtn").addEventListener("click", () => {
       setNight(!nightMode);
-      $("nightBtn").textContent = nightMode ? "DAY MODE" : "NIGHT MODE";
     });
 
     document.querySelectorAll(".cam").forEach(button => {
@@ -1279,8 +1300,21 @@
     camera.updateProjectionMatrix();
 
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
+
+    const isSmallScreen = window.innerWidth < 700;
+
+    renderer.setPixelRatio(
+      Math.min(
+        window.devicePixelRatio || 1,
+        isSmallScreen ? 1 : 1.15
+      )
+    );
   });
 
+  // =====================================
+  // START GAME
+  // =====================================
+
   init();
+
 })();
