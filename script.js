@@ -1,4 +1,3 @@
-
 (() => {
   if (window.worldDriveStarted) return;
   window.worldDriveStarted = true;
@@ -15,7 +14,6 @@
     "art-deco-skyscraper.glb",
     "brutalist-concrete-building.glb",
     "abandoned-apartment-building.glb",
-    "abandoned-hotel.glb",
     "abandoned-city-block.glb",
     "airport-terminal-building.glb",
     "auto-repair-garage.glb",
@@ -75,7 +73,10 @@
   const $ = id => document.getElementById(id);
   const cameraTarget = new THREE.Vector3();
 
+  // =====================================
   // MUSIC
+  // =====================================
+
   const audio = $("music");
   let trackIndex = 0;
   let musicPlaying = false;
@@ -108,6 +109,7 @@
     try {
       await audio.play();
 
+      // Ignore an older play request if the user changed tracks quickly.
       if (requestId !== musicRequestId) return;
 
       musicPlaying = true;
@@ -118,11 +120,11 @@
       musicPlaying = false;
       if ($("musicToggle")) $("musicToggle").textContent = "PLAY";
 
+      // AbortError is normal when a newer track request interrupts the old one.
       if (error && error.name !== "AbortError") {
         console.warn("Music could not start:", error);
         if ($("trackName")) {
-          $("trackName").textContent =
-            "Tap PLAY again • " + TRACKS[trackIndex].replace(".mp3", "");
+          $("trackName").textContent = "Tap PLAY again • " + TRACKS[trackIndex].replace(".mp3", "");
         }
       }
     }
@@ -167,7 +169,6 @@
       }
 
       const requestId = ++musicRequestId;
-
       try {
         await audio.play();
         if (requestId === musicRequestId) {
@@ -192,7 +193,10 @@
     audio.addEventListener("ended", () => playTrack(trackIndex + 1));
   }
 
+  // =====================================
   // INITIALIZE
+  // =====================================
+
   function init() {
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0x9bb7ca);
@@ -206,7 +210,6 @@
     );
 
     const isSmallScreen = window.innerWidth < 700;
-
     renderer = new THREE.WebGLRenderer({
       antialias: !isSmallScreen,
       powerPreference: "high-performance",
@@ -214,10 +217,9 @@
     });
 
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio || 1, isSmallScreen ? 1 : 1.15)
-    );
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSmallScreen ? 1 : 1.15));
 
+    // Disable real-time shadows to keep the game smooth on phones and low-power laptops.
     renderer.shadowMap.enabled = false;
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -252,7 +254,10 @@
     });
   }
 
+  // =====================================
   // LIGHTING
+  // =====================================
+
   function addLighting() {
     const hemi = new THREE.HemisphereLight(0xd8edff, 0x39404a, 2.0);
     scene.add(hemi);
@@ -279,7 +284,10 @@
     scene.add(fill);
   }
 
+  // =====================================
   // GROUND
+  // =====================================
+
   function createGround() {
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(900, 900),
@@ -292,7 +300,10 @@
     scene.add(ground);
   }
 
+  // =====================================
   // ROADS
+  // =====================================
+
   function createRoadNetwork() {
     const group = new THREE.Group();
 
@@ -319,8 +330,7 @@
         d1.rotation.x = -Math.PI / 2;
         d1.position.set(i, 0.04, p);
         group.add(d1);
-
-        const d2 = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 5), lineMat);
+                const d2 = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 5), lineMat);
         d2.rotation.x = -Math.PI / 2;
         d2.position.set(p, 0.041, i);
         group.add(d2);
@@ -360,7 +370,10 @@
     scene.add(group);
   }
 
+  // =====================================
   // TRAFFIC
+  // =====================================
+
   function createTrafficCar(color, axis, road, direction, position) {
     const car = new THREE.Group();
 
@@ -469,7 +482,10 @@
     });
   }
 
+  // =====================================
   // STREET DETAILS
+  // =====================================
+
   function addStreetLight(x, z, poleMat, lampMat) {
     const group = new THREE.Group();
 
@@ -547,7 +563,10 @@
     }
   }
 
+  // =====================================
   // MODEL LOADER
+  // =====================================
+
   function loadModel(file) {
     if (modelCache[file]) return modelCache[file];
 
@@ -598,12 +617,14 @@
     return clone;
   }
 
+  // =====================================
   // PROCEDURAL BACKUP BUILDINGS
+  // =====================================
+
   function addBackupBuilding(x, z, height, index) {
     const width = 12 + (index % 4) * 2;
     const depth = 12 + (index % 3) * 2;
     const colors = [0x566575, 0x6d747d, 0x7b6e62, 0x485b68, 0x777b83];
-
     const material = new THREE.MeshStandardMaterial({
       color: colors[index % colors.length],
       roughness: 0.9,
@@ -632,21 +653,21 @@
   function addBackupCity() {
     let index = 0;
 
+    // Inner city blocks.
     [-150, -50, 50, 150].forEach(x => {
       [-150, -50, 50, 150].forEach(z => {
         if (Math.abs(x) < 20 && Math.abs(z) < 35) return;
-
         const height = 20 + ((index * 17) % 35);
-
         addBackupBuilding(
           x + (Math.random() - 0.5) * 8,
           z + (Math.random() - 0.5) * 8,
           height,
-          index++
+                    index++
         );
       });
     });
 
+    // Outer skyline.
     for (let i = 0; i < 16; i++) {
       const side = i % 4;
       const distance = 220 + Math.random() * 75;
@@ -666,19 +687,20 @@
     }
   }
 
+  // =====================================
   // LOAD CITY
+  // =====================================
+
   async function loadCity() {
     const status = $("loadStatus");
     if (status) status.textContent = "Building your city...";
 
     const loaded = [];
 
-    const timeout = ms => new Promise((_, reject) => {
-      setTimeout(() => reject(new Error("Model loading timeout")), ms);
-    });
-
+    // Load every available building asset without an artificial time limit.
+    // Promise.allSettled lets valid models load even if another asset fails.
     const results = await Promise.allSettled(
-      BUILDINGS.map(file => Promise.race([loadModel(file), timeout(10000)]))
+      BUILDINGS.map(file => loadModel(file))
     );
 
     results.forEach((result, index) => {
@@ -698,7 +720,6 @@
 
           const model = loaded[Math.floor(Math.random() * loaded.length)];
           const building = prepareBuilding(model, 16 + Math.random() * 24);
-
           building.position.x += x + (Math.random() - 0.5) * 9;
           building.position.z += z + (Math.random() - 0.5) * 9;
           building.scale.multiplyScalar(0.85 + Math.random() * 0.3);
@@ -751,15 +772,16 @@
       status.textContent = count + " buildings ready. Preparing vehicle...";
     }
 
-    await Promise.race([
-      selectVehicle(selectedVehicle),
-      new Promise(resolve => setTimeout(resolve, 9000))
-    ]);
+    // Wait for the selected vehicle to finish loading; no artificial timeout.
+    await selectVehicle(selectedVehicle);
 
     if ($("loading")) $("loading").style.display = "none";
   }
 
+  // =====================================
   // PLAYER
+  // =====================================
+
   function createPlayer() {
     player = new THREE.Group();
     player.position.set(0, 0, 25);
@@ -860,92 +882,86 @@
   }
 
   // =====================================
-  // COLLISION
-  // =====================================
-
-  function isBlocked(x, z) {
-    const playerBox = new THREE.Box3(
-      new THREE.Vector3(x - 1.2, 0, z - 2),
-      new THREE.Vector3(x + 1.2, 2, z + 2)
-    );
-
-    for (const box of buildingBoxes) {
-      if (playerBox.intersectsBox(box)) return true;
-    }
-
-    return false;
-  }
-
-  // =====================================
   // HEADLIGHTS
   // =====================================
 
   function createHeadlights() {
-    headlights.length = 0;
+    const a = new THREE.SpotLight(
+      0xe6f5ff, 0, 90, Math.PI / 5, 0.35, 1.4
+    );
+    const b = new THREE.SpotLight(
+      0xe6f5ff, 0, 90, Math.PI / 5, 0.35, 1.4
+    );
 
-    for (const x of [-0.65, 0.65]) {
-      const light = new THREE.SpotLight(
-        0xdcecff,
-        0,
-        65,
-        Math.PI / 7,
-        0.5,
-        1.5
-      );
+    a.position.set(-0.7, 1.2, 1.8);
+    b.position.set(0.7, 1.2, 1.8);
 
-      light.position.set(x, 1.15, -1.6);
-      light.target.position.set(x, 0.2, -22);
+    a.target.position.set(-0.7, 0, 25);
+    b.target.position.set(0.7, 0, 25);
 
-      player.add(light);
-      player.add(light.target);
-
-      headlights.push(light);
-    }
+    player.add(a, b, a.target, b.target);
+    headlights.push(a, b);
 
     updateHeadlights();
   }
 
   function updateHeadlights() {
     headlights.forEach(light => {
-      light.intensity = lightsOn ? (nightMode ? 3.2 : 1.1) : 0;
+      light.intensity = lightsOn && nightMode ? 3.2 : 0;
     });
   }
-
-  // =====================================
-  // NIGHT MODE
-  // =====================================
 
   function setNight(enabled) {
     nightMode = enabled;
 
     scene.background = new THREE.Color(
-      enabled ? 0x080f20 : 0x9bb7ca
+      enabled ? 0x071323 : 0x9bb7ca
     );
 
     scene.fog.color.set(
-      enabled ? 0x101a2b : 0x9aafbd
+      enabled ? 0x101b2c : 0x9aafbd
     );
 
-    scene.fog.density = enabled ? 0.0017 : 0.0011;
-
-    scene.children.forEach(object => {
-      if (object.isHemisphereLight) {
-        object.intensity = enabled ? 0.35 : 2;
-      }
-
-      if (
-        object.isDirectionalLight &&
-        object.position.y > 100
-      ) {
-        object.intensity = enabled ? 0.25 : 3.2;
-      }
-    });
+    scene.fog.density = enabled ? 0.0024 : 0.0011;
 
     updateHeadlights();
+  }
 
-    if ($("nightBtn")) {
-      $("nightBtn").textContent = enabled ? "DAY MODE" : "NIGHT MODE";
+  // =====================================
+  // COLLISION
+  // =====================================
+
+  function isTrafficBlocked(x, z) {
+    for (const car of trafficCars) {
+      const dx = Math.abs(x - car.position.x);
+      const dz = Math.abs(z - car.position.z);
+
+      const hit = car.userData.axis === "z"
+        ? dx < 2.4 && dz < 3.4
+        : dx < 3.4 && dz < 2.4;
+
+      if (hit) return true;
     }
+
+    return false;
+  }
+
+  function isBlocked(x, z) {
+    if (Math.abs(x) > 420 || Math.abs(z) > 420) return true;
+
+    const radius = selectedVehicle === "STREET BIKE" ? 0.9 : 1.5;
+    const length = selectedVehicle === "STREET BIKE" ? 1.6 : 2.5;
+
+    const carBox = new THREE.Box3(
+      new THREE.Vector3(x - radius, 0, z - length),
+      new THREE.Vector3(x + radius, 2.5, z + length)
+    );
+
+    if (buildingBoxes.some(box => carBox.intersectsBox(box))) {
+      return true;
+    }
+
+    return isTrafficBlocked(x, z);
   }
 
   // =====================================
@@ -968,7 +984,13 @@
     nitroActive = keys.shift || touch.nitro;
     driftActive = keys[" "] || touch.drift;
 
-    steerValue = (right ? 1 : 0) - (left ? 1 : 0);
+    const steering = (right ? 1 : 0) - (left ? 1 : 0);
+
+    steerValue = THREE.MathUtils.lerp(
+      steerValue,
+      steering,
+      Math.min(1, delta * 9)
+    );
 
     if (forward) {
       speed += (nitroActive ? 95 : 55) * delta;
@@ -983,8 +1005,7 @@
       -45,
       nitroActive ? 200 : 150
     );
-
-    const moving = Math.abs(speed) > 0.5;
+        const moving = Math.abs(speed) > 0.5;
     const reverse = speed < -0.5;
     const steeringPower = Math.min(Math.abs(speed) / 22, 1);
 
@@ -1192,6 +1213,7 @@
 
     $("nightBtn").addEventListener("click", () => {
       setNight(!nightMode);
+      $("nightBtn").textContent = nightMode ? "DAY MODE" : "NIGHT MODE";
     });
 
     document.querySelectorAll(".cam").forEach(button => {
@@ -1236,7 +1258,7 @@
   }
 
   // =====================================
-  // TOUCH CONTROLS
+  // TOUCH + BUTTON CONTROLS
   // =====================================
 
   function bindHold(id, property) {
@@ -1300,21 +1322,8 @@
     camera.updateProjectionMatrix();
 
     renderer.setSize(window.innerWidth, window.innerHeight);
-
-    const isSmallScreen = window.innerWidth < 700;
-
-    renderer.setPixelRatio(
-      Math.min(
-        window.devicePixelRatio || 1,
-        isSmallScreen ? 1 : 1.15
-      )
-    );
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth < 700 ? 1 : 1.15));
   });
 
-  // =====================================
-  // START GAME
-  // =====================================
-
   init();
-
 })();
