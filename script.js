@@ -14,6 +14,7 @@
     "art-deco-skyscraper.glb",
     "brutalist-concrete-building.glb",
     "abandoned-apartment-building.glb",
+    "abandoned-hotel.glb",
     "abandoned-city-block.glb",
     "airport-terminal-building.glb",
     "auto-repair-garage.glb",
@@ -80,18 +81,17 @@
   const audio = $("music");
   let trackIndex = 0;
   let musicPlaying = false;
-  let musicRequestId = 0;
 
   function showTrack() {
     if ($("trackName")) {
-      $("trackName").textContent = TRACKS[trackIndex].replace(".mp3", "");
+      $("trackName").textContent =
+        TRACKS[trackIndex].replace(".mp3", "");
     }
   }
 
-  async function playTrack(index) {
+  function playTrack(index) {
     if (!audio) return;
 
-    const requestId = ++musicRequestId;
     trackIndex = (index + TRACKS.length) % TRACKS.length;
 
     const encodedName = TRACKS[trackIndex]
@@ -99,98 +99,76 @@
       .map(part => encodeURIComponent(part))
       .join("/");
 
-    musicPlaying = false;
     audio.pause();
     audio.src = BASE + encodedName;
-    audio.volume = $("volume") ? Number($("volume").value) : 0.5;
     audio.load();
+
+    audio.volume = $("volume")
+      ? Number($("volume").value)
+      : 0.5;
+
     showTrack();
 
-    try {
-      await audio.play();
-
-      // Ignore an older play request if the user changed tracks quickly.
-      if (requestId !== musicRequestId) return;
-
+    audio.play().then(() => {
       musicPlaying = true;
-      if ($("musicToggle")) $("musicToggle").textContent = "PAUSE";
-    } catch (error) {
-      if (requestId !== musicRequestId) return;
-
-      musicPlaying = false;
-      if ($("musicToggle")) $("musicToggle").textContent = "PLAY";
-
-      // AbortError is normal when a newer track request interrupts the old one.
-      if (error && error.name !== "AbortError") {
-        console.warn("Music could not start:", error);
-        if ($("trackName")) {
-          $("trackName").textContent = "Tap PLAY again • " + TRACKS[trackIndex].replace(".mp3", "");
-        }
+      if ($("musicToggle")) {
+        $("musicToggle").textContent = "PAUSE";
       }
-    }
+    }).catch(error => {
+      musicPlaying = false;
+      if ($("musicToggle")) {
+        $("musicToggle").textContent = "PLAY";
+      }
+      console.error("Music playback failed:", error);
+    });
   }
 
   function setupMusic() {
-    if (!audio) {
-      console.warn("Music element #music was not found.");
-      return;
-    }
+    if (!audio) return;
 
     showTrack();
 
     audio.addEventListener("error", () => {
-      musicPlaying = false;
-      if ($("musicToggle")) $("musicToggle").textContent = "PLAY";
       console.error("MP3 loading failed:", audio.currentSrc, audio.error);
-      if ($("trackName")) $("trackName").textContent = "TRACK LOAD ERROR";
+      if ($("trackName")) {
+        $("trackName").textContent = "TRACK LOAD ERROR";
+      }
     });
 
-    audio.addEventListener("play", () => {
-      musicPlaying = true;
-      if ($("musicToggle")) $("musicToggle").textContent = "PAUSE";
-    });
-
-    audio.addEventListener("pause", () => {
-      if (audio.ended) return;
-      musicPlaying = false;
-      if ($("musicToggle")) $("musicToggle").textContent = "PLAY";
-    });
-
-    $("musicToggle")?.addEventListener("click", async () => {
-      if (musicPlaying && !audio.paused) {
-        ++musicRequestId;
+    $("musicToggle")?.addEventListener("click", () => {
+      if (musicPlaying) {
         audio.pause();
-        return;
-      }
-
-      if (!audio.src) {
-        await playTrack(trackIndex);
-        return;
-      }
-
-      const requestId = ++musicRequestId;
-      try {
-        await audio.play();
-        if (requestId === musicRequestId) {
-          musicPlaying = true;
-          $("musicToggle").textContent = "PAUSE";
-        }
-      } catch (error) {
-        if (requestId === musicRequestId && error?.name !== "AbortError") {
-          console.warn("Music playback failed:", error);
-          if ($("musicToggle")) $("musicToggle").textContent = "PLAY";
+        musicPlaying = false;
+        $("musicToggle").textContent = "PLAY";
+      } else {
+        if (!audio.src) {
+          playTrack(trackIndex);
+        } else {
+          audio.play().then(() => {
+            musicPlaying = true;
+            $("musicToggle").textContent = "PAUSE";
+          }).catch(error => {
+            console.error("Music playback failed:", error);
+          });
         }
       }
     });
 
-    $("musicNext")?.addEventListener("click", () => playTrack(trackIndex + 1));
-    $("musicPrev")?.addEventListener("click", () => playTrack(trackIndex - 1));
+    $("musicNext")?.addEventListener("click", () => {
+      playTrack(trackIndex + 1);
+    });
+
+    $("musicPrev")?.addEventListener("click", () => {
+      playTrack(trackIndex - 1);
+    });
 
     $("volume")?.addEventListener("input", () => {
       audio.volume = Number($("volume").value);
     });
 
-    audio.addEventListener("ended", () => playTrack(trackIndex + 1));
+    audio.addEventListener("ended", () => {
+      playTrack(trackIndex + 1);
+    });
   }
 
   // =====================================
@@ -209,18 +187,16 @@
       1600
     );
 
-    const isSmallScreen = window.innerWidth < 700;
     renderer = new THREE.WebGLRenderer({
-      antialias: !isSmallScreen,
+      antialias: true,
       powerPreference: "high-performance",
       stencil: false
     });
 
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSmallScreen ? 1 : 1.15));
-
-    // Disable real-time shadows to keep the game smooth on phones and low-power laptops.
-    renderer.shadowMap.enabled = false;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.1;
@@ -264,9 +240,9 @@
 
     const sun = new THREE.DirectionalLight(0xffedcf, 3.2);
     sun.position.set(-130, 190, 100);
-    sun.castShadow = false;
+    sun.castShadow = true;
 
-    sun.shadow.mapSize.set(512, 512);
+    sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.camera.left = -220;
     sun.shadow.camera.right = 220;
     sun.shadow.camera.top = 220;
@@ -330,7 +306,8 @@
         d1.rotation.x = -Math.PI / 2;
         d1.position.set(i, 0.04, p);
         group.add(d1);
-                const d2 = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 5), lineMat);
+
+        const d2 = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 5), lineMat);
         d2.rotation.x = -Math.PI / 2;
         d2.position.set(p, 0.041, i);
         group.add(d2);
@@ -578,8 +555,8 @@
 
           model.traverse(obj => {
             if (obj.isMesh) {
-              obj.castShadow = false;
-              obj.receiveShadow = false;
+              obj.castShadow = true;
+              obj.receiveShadow = true;
             }
           });
 
@@ -618,164 +595,74 @@
   }
 
   // =====================================
-  // PROCEDURAL BACKUP BUILDINGS
-  // =====================================
-
-  function addBackupBuilding(x, z, height, index) {
-    const width = 12 + (index % 4) * 2;
-    const depth = 12 + (index % 3) * 2;
-    const colors = [0x566575, 0x6d747d, 0x7b6e62, 0x485b68, 0x777b83];
-    const material = new THREE.MeshStandardMaterial({
-      color: colors[index % colors.length],
-      roughness: 0.9,
-      metalness: 0.05
-    });
-
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(width, height, depth),
-      material
-    );
-    body.position.set(x, height / 2, z);
-    body.castShadow = false;
-    body.receiveShadow = false;
-    scene.add(body);
-
-    const roof = new THREE.Mesh(
-      new THREE.BoxGeometry(width * 1.04, 1.1, depth * 1.04),
-      new THREE.MeshStandardMaterial({ color: 0x303943, roughness: 0.95 })
-    );
-    roof.position.set(x, height + 0.55, z);
-    scene.add(roof);
-
-    buildingBoxes.push(new THREE.Box3().setFromObject(body));
-  }
-
-  function addBackupCity() {
-    let index = 0;
-
-    // Inner city blocks.
-    [-150, -50, 50, 150].forEach(x => {
-      [-150, -50, 50, 150].forEach(z => {
-        if (Math.abs(x) < 20 && Math.abs(z) < 35) return;
-        const height = 20 + ((index * 17) % 35);
-        addBackupBuilding(
-          x + (Math.random() - 0.5) * 8,
-          z + (Math.random() - 0.5) * 8,
-          height,
-                    index++
-        );
-      });
-    });
-
-    // Outer skyline.
-    for (let i = 0; i < 16; i++) {
-      const side = i % 4;
-      const distance = 220 + Math.random() * 75;
-      let x, z;
-
-      if (side === 0) {
-        x = distance; z = Math.random() * 450 - 225;
-      } else if (side === 1) {
-        x = -distance; z = Math.random() * 450 - 225;
-      } else if (side === 2) {
-        x = Math.random() * 450 - 225; z = distance;
-      } else {
-        x = Math.random() * 450 - 225; z = -distance;
-      }
-
-      addBackupBuilding(x, z, 28 + Math.random() * 42, index++);
-    }
-  }
-
-  // =====================================
   // LOAD CITY
   // =====================================
 
   async function loadCity() {
-    const status = $("loadStatus");
-    if (status) status.textContent = "Building your city...";
+    $("loadStatus").textContent = "Loading buildings and streets...";
 
     const loaded = [];
 
-    // Load every available building asset without an artificial time limit.
-    // Promise.allSettled lets valid models load even if another asset fails.
-    const results = await Promise.allSettled(
-      BUILDINGS.map(file => loadModel(file))
-    );
-
-    results.forEach((result, index) => {
-      if (result.status === "fulfilled") {
-        loaded.push(result.value);
-      } else {
-        console.warn("Building skipped:", BUILDINGS[index], result.reason);
+    for (const file of BUILDINGS) {
+      try {
+        loaded.push(await loadModel(file));
+      } catch (e) {
+        console.warn("Building skipped:", file);
       }
-    });
+    }
 
     let count = 0;
 
-    if (loaded.length) {
-      [-150, -50, 50, 150].forEach(x => {
-        [-150, -50, 50, 150].forEach(z => {
-          if (Math.abs(x) < 20 && Math.abs(z) < 35) return;
+    [-150, -50, 50, 150].forEach(x => {
+      [-150, -50, 50, 150].forEach(z => {
+        if (!loaded.length) return;
 
-          const model = loaded[Math.floor(Math.random() * loaded.length)];
-          const building = prepareBuilding(model, 16 + Math.random() * 24);
-          building.position.x += x + (Math.random() - 0.5) * 9;
-          building.position.z += z + (Math.random() - 0.5) * 9;
-          building.scale.multiplyScalar(0.85 + Math.random() * 0.3);
+        const model = loaded[Math.floor(Math.random() * loaded.length)];
+        const building = prepareBuilding(model, 16 + Math.random() * 24);
 
-          building.traverse(obj => {
-            if (obj.isMesh) {
-              obj.castShadow = false;
-              obj.receiveShadow = false;
-            }
-          });
-
-          scene.add(building);
-          buildingBoxes.push(new THREE.Box3().setFromObject(building));
-          count++;
-        });
-      });
-
-      for (let i = 0; i < 16; i++) {
-        const building = prepareBuilding(
-          loaded[i % loaded.length],
-          28 + Math.random() * 45
-        );
-
-        const side = i % 4;
-        const distance = 220 + Math.random() * 100;
-
-        if (side === 0) building.position.set(distance, 0, Math.random() * 450 - 225);
-        if (side === 1) building.position.set(-distance, 0, Math.random() * 450 - 225);
-        if (side === 2) building.position.set(Math.random() * 450 - 225, 0, distance);
-        if (side === 3) building.position.set(Math.random() * 450 - 225, 0, -distance);
-
-        building.traverse(obj => {
-          if (obj.isMesh) {
-            obj.castShadow = false;
-            obj.receiveShadow = false;
-          }
-        });
+        building.position.x += x + (Math.random() - 0.5) * 9;
+        building.position.z += z + (Math.random() - 0.5) * 9;
+        building.scale.multiplyScalar(0.85 + Math.random() * 0.3);
 
         scene.add(building);
         buildingBoxes.push(new THREE.Box3().setFromObject(building));
         count++;
+      });
+    });
+
+    for (let i = 0; i < 18 && loaded.length; i++) {
+      const building = prepareBuilding(
+        loaded[i % loaded.length],
+        28 + Math.random() * 45
+      );
+
+      const side = i % 4;
+      const distance = 220 + Math.random() * 100;
+
+      if (side === 0) {
+        building.position.set(distance, 0, Math.random() * 450 - 225);
       }
-    } else {
-      console.warn("No external building models loaded. Creating backup city.");
-      addBackupCity();
-      count = buildingBoxes.length;
+      if (side === 1) {
+        building.position.set(-distance, 0, Math.random() * 450 - 225);
+      }
+      if (side === 2) {
+        building.position.set(Math.random() * 450 - 225, 0, distance);
+      }
+      if (side === 3) {
+        building.position.set(Math.random() * 450 - 225, 0, -distance);
+      }
+
+      scene.add(building);
+      buildingBoxes.push(new THREE.Box3().setFromObject(building));
+      count++;
     }
 
-    if (status) {
-      status.textContent = count + " buildings ready. Preparing vehicle...";
-    }
+    $("loadStatus").textContent =
+      count + " buildings loaded. Preparing vehicle...";
 
-    // Wait for the selected vehicle to finish loading; no artificial timeout.
     await selectVehicle(selectedVehicle);
 
-    if ($("loading")) $("loading").style.display = "none";
+    $("loading").style.display = "none";
   }
 
   // =====================================
@@ -855,8 +742,8 @@
 
       model.traverse(obj => {
         if (obj.isMesh) {
-          obj.castShadow = false;
-          obj.receiveShadow = false;
+          obj.castShadow = true;
+          obj.receiveShadow = true;
         }
       });
 
@@ -1005,7 +892,8 @@
       -45,
       nitroActive ? 200 : 150
     );
-        const moving = Math.abs(speed) > 0.5;
+
+    const moving = Math.abs(speed) > 0.5;
     const reverse = speed < -0.5;
     const steeringPower = Math.min(Math.abs(speed) / 22, 1);
 
@@ -1322,7 +1210,7 @@
     camera.updateProjectionMatrix();
 
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth < 700 ? 1 : 1.15));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
   });
 
   init();
