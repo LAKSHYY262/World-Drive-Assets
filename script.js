@@ -36,7 +36,12 @@
     "The Last Ride - Sidhu Moose Wala.mp3",
     "Trump.mp3",
     "Tutor - Cheema Y.mp3",
-    "Winning Speech - Karan Aujla.mp3"
+    "Winning Speech - Karan Aujla.mp3",
+    "Bairan (Duet Version)_320(KoshalWorld.Com).mp3",
+    "Barsaat_320(KoshalWorld.Com).mp3",
+    "KALYANI (Remix)(KoshalWorld.Com).mp3",
+    "Luxury - Cheema Y.mp3",
+    "WARNING_320(KoshalWorld.Com).mp3"
   ];
 
   const TRACK_FALLBACKS = {
@@ -165,6 +170,17 @@
           gap: 6px;
           max-width: 100%;
         }
+        #trackPicker {
+          width: 100%;
+          margin-top: 6px;
+          padding: 5px 8px;
+          border-radius: 8px;
+          background: rgba(12, 22, 36, 0.92);
+          border: 1px solid rgba(255, 215, 110, 0.45);
+          color: #eef7ff;
+          font-size: 12px;
+          outline: none;
+        }
         #nitroBarWrap {
           position: fixed;
           right: 14px;
@@ -252,20 +268,32 @@
   }
 
   // =====================================
-  // RADIO (NORMAL PITCH + DIRECT PLAY)
+  // RADIO (FAST PICKER + NORMAL PITCH)
   // =====================================
 
   const audio = $("music");
   let trackIndex = 0;
   let musicPlaying = false;
-  let radioRetryTimer = null;
+  let radioReqId = 0;
 
   const preloadAudio = new Audio();
-  preloadAudio.preload = "auto";
+  preloadAudio.preload = "metadata";
+
+  function formatTrackLabel(filename) {
+    return filename
+      .replace(/\.mp3$/i, "")
+      .replace(/_320\(KoshalWorld\.Com\)/i, "")
+      .replace(/\(KoshalWorld\.Com\)/i, "")
+      .trim();
+  }
 
   function showTrack(suffix = "") {
     if ($("trackName")) {
-      $("trackName").textContent = TRACKS[trackIndex].replace(".mp3", "") + suffix;
+      $("trackName").textContent = formatTrackLabel(TRACKS[trackIndex]) + suffix;
+    }
+    const picker = $("trackPicker");
+    if (picker && picker.value !== String(trackIndex)) {
+      picker.value = String(trackIndex);
     }
   }
 
@@ -291,9 +319,28 @@
     preloadAudio.src = BASE + encodeAssetPath(candidates[0] || TRACKS[nextIdx]);
   }
 
+  function buildTrackPicker() {
+    const host = $("musicToggle")?.parentElement;
+    if (!host) return;
+
+    let select = $("trackPicker");
+    if (!select) {
+      select = document.createElement("select");
+      select.id = "trackPicker";
+      select.setAttribute("aria-label", "Choose radio track");
+      host.appendChild(select);
+      select.addEventListener("change", () => playTrack(Number(select.value), 0));
+    }
+
+    select.innerHTML = TRACKS
+      .map((name, i) => `<option value="${i}">${i + 1}. ${formatTrackLabel(name)}</option>`)
+      .join("");
+    select.value = String(trackIndex);
+  }
+
   function playTrack(index, candidateIdx = 0) {
     if (!audio) return;
-    clearTimeout(radioRetryTimer);
+    const reqId = ++radioReqId;
 
     trackIndex = (index + TRACKS.length) % TRACKS.length;
     const candidates = getTrackCandidates(TRACKS[trackIndex]);
@@ -303,19 +350,21 @@
     audio.dataset.candidateIdx = String(candidateIdx);
 
     audio.pause();
+    audio.preload = "auto";
     audio.src = BASE + encodeAssetPath(chosen);
-    audio.load();
-
+    audio.currentTime = 0;
     audio.volume = $("volume") ? Number($("volume").value) : 0.5;
     normalizeAudioPitch(audio);
     showTrack();
     prefetchNextTrack(trackIndex);
 
     audio.play().then(() => {
+      if (reqId !== radioReqId) return;
       normalizeAudioPitch(audio);
       musicPlaying = true;
       if ($("musicToggle")) $("musicToggle").textContent = "PAUSE";
     }).catch(() => {
+      if (reqId !== radioReqId) return;
       if (candidateIdx + 1 < candidates.length) {
         playTrack(trackIndex, candidateIdx + 1);
         return;
@@ -331,6 +380,7 @@
     audio.preload = "auto";
     audio.crossOrigin = "anonymous";
     normalizeAudioPitch(audio);
+    buildTrackPicker();
     showTrack();
     prefetchNextTrack(trackIndex);
 
@@ -382,8 +432,9 @@
   let lastDriftCue = 0;
   let lastNearMissCue = 0;
 
-  function ensureSfxCtx() {
+  function ensureSfxCtx(allowCreate = false) {
     if (sfxCtx) return sfxCtx;
+    if (!allowCreate) return null;
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return null;
     sfxCtx = new AudioCtx();
@@ -392,7 +443,7 @@
 
   function unlockAudioOnGesture() {
     const unlock = () => {
-      const ctx = ensureSfxCtx();
+      const ctx = ensureSfxCtx(true);
       if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {});
     };
     window.addEventListener("pointerdown", unlock, { passive: true });
@@ -406,9 +457,8 @@
     if (nowMs - lastNitroCue < 420) return;
     lastNitroCue = nowMs;
 
-    const ctx = ensureSfxCtx();
-    if (!ctx) return;
-    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    const ctx = ensureSfxCtx(false);
+    if (!ctx || ctx.state !== "running") return;
 
     const now = ctx.currentTime;
     const spool = ctx.createOscillator();
@@ -443,9 +493,8 @@
     if (nowMs - lastDriftCue < 220) return;
     lastDriftCue = nowMs;
 
-    const ctx = ensureSfxCtx();
-    if (!ctx) return;
-    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    const ctx = ensureSfxCtx(false);
+    if (!ctx || ctx.state !== "running") return;
 
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
@@ -477,9 +526,8 @@
     if (nowMs - lastNearMissCue < 480) return;
     lastNearMissCue = nowMs;
 
-    const ctx = ensureSfxCtx();
-    if (!ctx) return;
-    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    const ctx = ensureSfxCtx(false);
+    if (!ctx || ctx.state !== "running") return;
 
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
