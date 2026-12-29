@@ -1,5 +1,7 @@
 (() => {
-  if (window.worldDriveStarted) return;
+  const BUILD_TAG = "wd-20261229-fast-radio";
+  if (window.worldDriveBuild === BUILD_TAG) return;
+  window.worldDriveBuild = BUILD_TAG;
   window.worldDriveStarted = true;
 
   const BASE = "https://raw.githubusercontent.com/LAKSHYY262/World-Drive-Assets/main/";
@@ -43,11 +45,6 @@
     "Luxury - Cheema Y.mp3",
     "WARNING_320(KoshalWorld.Com).mp3"
   ];
-
-  const TRACK_FALLBACKS = {
-    "California Love.mp3": ["California Love.mp3"],
-    "Jug Jug Jeeve.mp3": ["Jug Jug Jeeve.mp3"]
-  };
 
   const BUILDING_TIMEOUT_MS = 15000;
   const MODEL_FORWARD_OFFSET = Math.PI;
@@ -152,19 +149,9 @@
           user-select: none;
           white-space: nowrap;
         }
-        #hudVehicle {
-          white-space: nowrap;
-        }
-        #hudMode {
-          display: inline-block;
-          min-width: 118px;
-          white-space: nowrap;
-        }
-        #gameUI .top-bar,
-        #gameUI .hud-actions,
-        .cam-bar-wrap,
-        #cameraBar,
-        .camera-bar {
+        #hudVehicle { white-space: nowrap; }
+        #hudMode { display: inline-block; min-width: 118px; white-space: nowrap; }
+        #gameUI .top-bar, #gameUI .hud-actions, .cam-bar-wrap, #cameraBar, .camera-bar {
           display: flex !important;
           flex-wrap: nowrap;
           gap: 6px;
@@ -211,16 +198,8 @@
           transition: width 0.08s linear;
         }
         @media (max-width: 720px) {
-          #nitroBarWrap {
-            width: 96px;
-            right: 8px;
-            bottom: 8px;
-          }
-          #gameUI button {
-            font-size: 11px;
-            padding: 5px 8px;
-            white-space: nowrap;
-          }
+          #nitroBarWrap { width: 96px; right: 8px; bottom: 8px; }
+          #gameUI button { font-size: 11px; padding: 5px 8px; white-space: nowrap; }
         }
       `;
       document.head.appendChild(style);
@@ -242,9 +221,7 @@
       tag.className = "radha-hud-tag";
       tag.textContent = "श्री राधा  !!";
       const hudVehicle = $("hudVehicle");
-      if (hudVehicle && hudVehicle.parentElement) {
-        hudVehicle.parentElement.appendChild(tag);
-      }
+      if (hudVehicle && hudVehicle.parentElement) hudVehicle.parentElement.appendChild(tag);
     }
 
     if (!$("nitroBarWrap")) {
@@ -288,13 +265,9 @@
   }
 
   function showTrack(suffix = "") {
-    if ($("trackName")) {
-      $("trackName").textContent = formatTrackLabel(TRACKS[trackIndex]) + suffix;
-    }
+    if ($("trackName")) $("trackName").textContent = formatTrackLabel(TRACKS[trackIndex]) + suffix;
     const picker = $("trackPicker");
-    if (picker && picker.value !== String(trackIndex)) {
-      picker.value = String(trackIndex);
-    }
+    if (picker && picker.value !== String(trackIndex)) picker.value = String(trackIndex);
   }
 
   function normalizeAudioPitch(el) {
@@ -305,22 +278,17 @@
     if ("webkitPreservesPitch" in el) el.webkitPreservesPitch = true;
   }
 
-  function getTrackCandidates(filename) {
-    return TRACK_FALLBACKS[filename] || [filename];
-  }
-
   function encodeAssetPath(filename) {
     return filename.split("/").map(part => encodeURIComponent(part)).join("/");
   }
 
   function prefetchNextTrack(index) {
     const nextIdx = (index + 1) % TRACKS.length;
-    const candidates = getTrackCandidates(TRACKS[nextIdx]);
-    preloadAudio.src = BASE + encodeAssetPath(candidates[0] || TRACKS[nextIdx]);
+    preloadAudio.src = BASE + encodeAssetPath(TRACKS[nextIdx]);
   }
 
   function buildTrackPicker() {
-    const host = $("musicToggle")?.parentElement;
+    const host = $("musicToggle")?.parentElement || $("trackName")?.parentElement;
     if (!host) return;
 
     let select = $("trackPicker");
@@ -329,7 +297,7 @@
       select.id = "trackPicker";
       select.setAttribute("aria-label", "Choose radio track");
       host.appendChild(select);
-      select.addEventListener("change", () => playTrack(Number(select.value), 0));
+      select.addEventListener("change", () => playTrack(Number(select.value)));
     }
 
     select.innerHTML = TRACKS
@@ -338,16 +306,12 @@
     select.value = String(trackIndex);
   }
 
-  function playTrack(index, candidateIdx = 0) {
+  function playTrack(index) {
     if (!audio) return;
     const reqId = ++radioReqId;
 
     trackIndex = (index + TRACKS.length) % TRACKS.length;
-    const candidates = getTrackCandidates(TRACKS[trackIndex]);
-    const chosen = candidates[candidateIdx] || TRACKS[trackIndex];
-
-    audio.dataset.trackIndex = String(trackIndex);
-    audio.dataset.candidateIdx = String(candidateIdx);
+    const chosen = TRACKS[trackIndex];
 
     audio.pause();
     audio.preload = "auto";
@@ -365,10 +329,6 @@
       if ($("musicToggle")) $("musicToggle").textContent = "PAUSE";
     }).catch(() => {
       if (reqId !== radioReqId) return;
-      if (candidateIdx + 1 < candidates.length) {
-        playTrack(trackIndex, candidateIdx + 1);
-        return;
-      }
       musicPlaying = false;
       if ($("musicToggle")) $("musicToggle").textContent = "PLAY";
       showTrack(" • UNAVAILABLE");
@@ -385,15 +345,7 @@
     prefetchNextTrack(trackIndex);
 
     audio.addEventListener("playing", () => normalizeAudioPitch(audio));
-
     audio.addEventListener("error", () => {
-      const idx = Number(audio.dataset.trackIndex || trackIndex);
-      const cIdx = Number(audio.dataset.candidateIdx || 0);
-      const candidates = getTrackCandidates(TRACKS[idx] || "");
-      if (cIdx + 1 < candidates.length) {
-        playTrack(idx, cIdx + 1);
-        return;
-      }
       musicPlaying = false;
       if ($("musicToggle")) $("musicToggle").textContent = "PLAY";
       showTrack(" • UNAVAILABLE");
@@ -405,26 +357,24 @@
         musicPlaying = false;
         if ($("musicToggle")) $("musicToggle").textContent = "PLAY";
       } else if (!audio.src) {
-        playTrack(trackIndex, 0);
+        playTrack(trackIndex);
       } else {
         normalizeAudioPitch(audio);
         audio.play().then(() => {
           musicPlaying = true;
           if ($("musicToggle")) $("musicToggle").textContent = "PAUSE";
-        }).catch(() => playTrack(trackIndex, 0));
+        }).catch(() => playTrack(trackIndex));
       }
     });
 
-    $("musicNext")?.addEventListener("click", () => playTrack(trackIndex + 1, 0));
-    $("musicPrev")?.addEventListener("click", () => playTrack(trackIndex - 1, 0));
-    $("volume")?.addEventListener("input", () => {
-      audio.volume = Number($("volume").value);
-    });
-    audio.addEventListener("ended", () => playTrack(trackIndex + 1, 0));
+    $("musicNext")?.addEventListener("click", () => playTrack(trackIndex + 1));
+    $("musicPrev")?.addEventListener("click", () => playTrack(trackIndex - 1));
+    $("volume")?.addEventListener("input", () => { audio.volume = Number($("volume").value); });
+    audio.addEventListener("ended", () => playTrack(trackIndex + 1));
   }
 
   // =====================================
-  // WEB AUDIO SFX (TURBO SPOOL + DRIFT + NEAR-MISS)
+  // WEB AUDIO SFX
   // =====================================
 
   let sfxCtx = null;
@@ -456,7 +406,6 @@
     const nowMs = performance.now();
     if (nowMs - lastNitroCue < 420) return;
     lastNitroCue = nowMs;
-
     const ctx = ensureSfxCtx(false);
     if (!ctx || ctx.state !== "running") return;
 
@@ -473,18 +422,6 @@
     spoolGain.connect(ctx.destination);
     spool.start(now);
     spool.stop(now + 0.31);
-
-    const thump = ctx.createOscillator();
-    const thumpGain = ctx.createGain();
-    thump.type = "triangle";
-    thump.frequency.setValueAtTime(92, now);
-    thump.frequency.exponentialRampToValueAtTime(52, now + 0.16);
-    thumpGain.gain.setValueAtTime(0.065, now);
-    thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-    thump.connect(thumpGain);
-    thumpGain.connect(ctx.destination);
-    thump.start(now);
-    thump.stop(now + 0.19);
   }
 
   function playDriftScreech() {
@@ -492,7 +429,6 @@
     const nowMs = performance.now();
     if (nowMs - lastDriftCue < 220) return;
     lastDriftCue = nowMs;
-
     const ctx = ensureSfxCtx(false);
     if (!ctx || ctx.state !== "running") return;
 
@@ -500,19 +436,15 @@
     const osc = ctx.createOscillator();
     const filter = ctx.createBiquadFilter();
     const gain = ctx.createGain();
-
     osc.type = "sawtooth";
     osc.frequency.setValueAtTime(880, now);
     osc.frequency.linearRampToValueAtTime(1120, now + 0.14);
-
     filter.type = "bandpass";
     filter.frequency.value = 1220;
     filter.Q.value = 4.5;
-
     gain.gain.setValueAtTime(0.001, now);
     gain.gain.linearRampToValueAtTime(0.03, now + 0.03);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-
     osc.connect(filter);
     filter.connect(gain);
     gain.connect(ctx.destination);
@@ -525,7 +457,6 @@
     const nowMs = performance.now();
     if (nowMs - lastNearMissCue < 480) return;
     lastNearMissCue = nowMs;
-
     const ctx = ensureSfxCtx(false);
     if (!ctx || ctx.state !== "running") return;
 
@@ -554,18 +485,12 @@
 
   function init() {
     const mobile = isMobileDevice();
-
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0x9bb7ca);
     scene.fog = new THREE.FogExp2(0x9aafbd, 0.0011);
 
     camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 1600);
-
-    renderer = new THREE.WebGLRenderer({
-      antialias: !mobile,
-      powerPreference: "high-performance",
-      stencil: false
-    });
+    renderer = new THREE.WebGLRenderer({ antialias: !mobile, powerPreference: "high-performance", stencil: false });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.1 : 1.25));
     renderer.shadowMap.enabled = true;
@@ -575,7 +500,6 @@
     renderer.toneMappingExposure = 1.1;
 
     $("gameCanvas")?.appendChild(renderer.domElement);
-
     clock = new THREE.Clock();
     loader = new THREE.GLTFLoader();
 
@@ -594,6 +518,7 @@
     unlockAudioOnGesture();
     $("shreeRadhaBadge")?.remove();
     injectBrandingAndLayout();
+    buildTrackPicker();
     applyDevicePolish();
 
     updateShowroom(selectedVehicle);
@@ -603,7 +528,6 @@
 
   function addLighting() {
     scene.add(new THREE.HemisphereLight(0xd8edff, 0x39404a, 2.0));
-
     const sun = new THREE.DirectionalLight(0xffedcf, 3.2);
     sun.position.set(-130, 190, 100);
     sun.castShadow = true;
@@ -616,9 +540,7 @@
     sun.shadow.bias = -0.00015;
     sun.shadow.normalBias = 0.035;
     sun.shadow.radius = 3;
-
-    scene.add(sun);
-    scene.add(sun.target);
+    scene.add(sun, sun.target);
 
     const fill = new THREE.DirectionalLight(0x8abfff, 0.75);
     fill.position.set(100, 60, -100);
@@ -752,9 +674,7 @@
       if (car.userData.axis === "z") {
         car.position.z += movement;
         if (selectedMode === "TRAFFIC RACE") {
-          if (car.position.z > player.position.z + 65) {
-            car.position.z = player.position.z - (260 + Math.random() * 240);
-          }
+          if (car.position.z > player.position.z + 65) car.position.z = player.position.z - (260 + Math.random() * 240);
         } else {
           if (car.position.z > 430) car.position.z = -430;
           if (car.position.z < -430) car.position.z = 430;
@@ -790,7 +710,6 @@
   function createStreetDetails() {
     const poleMat = makeMaterial(0x222a30, 0.5);
     const lampMat = new THREE.MeshStandardMaterial({ color: 0xffe8ad, emissive: 0xffbd55, emissiveIntensity: 0.8 });
-
     for (let road = -100; road <= 100; road += 100) {
       for (let i = -350; i <= 350; i += 50) {
         addStreetLight(i, road - 16, poleMat, lampMat);
@@ -800,23 +719,18 @@
 
     const trunkMat = makeMaterial(0x51402c);
     const leafMat = makeMaterial(0x234b37);
-
     for (let x = -180; x <= 180; x += 30) {
       for (let z = -180; z <= 180; z += 30) {
-        if (Math.abs(x % 100) < 20 || Math.abs(z % 100) < 20) continue;
-        if (Math.random() > 0.48) continue;
-
+        if (Math.abs(x % 100) < 20 || Math.abs(z % 100) < 20 || Math.random() > 0.48) continue;
         const tree = new THREE.Group();
         const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 3, 7), trunkMat);
         trunk.position.y = 1.5;
         trunk.castShadow = true;
         tree.add(trunk);
-
         const leaves = new THREE.Mesh(new THREE.SphereGeometry(1.7, 8, 7), leafMat);
         leaves.position.y = 4;
         leaves.castShadow = true;
         tree.add(leaves);
-
         tree.position.set(x, 0, z);
         scene.add(tree);
       }
@@ -825,19 +739,14 @@
 
   function loadModel(file, timeoutMs = 0) {
     if (modelCache[file]) return modelCache[file];
-
     modelCache[file] = new Promise((resolve, reject) => {
       let settled = false;
-      let timerId = null;
-
-      if (timeoutMs > 0) {
-        timerId = setTimeout(() => {
-          if (settled) return;
-          settled = true;
-          delete modelCache[file];
-          reject(new Error("Timeout after " + timeoutMs + "ms"));
-        }, timeoutMs);
-      }
+      const timerId = timeoutMs > 0 ? setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        delete modelCache[file];
+        reject(new Error("Timeout"));
+      }, timeoutMs) : null;
 
       loader.load(
         BASE + encodeURIComponent(file),
@@ -847,10 +756,7 @@
           settled = true;
           const model = gltf.scene;
           model.traverse(obj => {
-            if (obj.isMesh) {
-              obj.castShadow = true;
-              obj.receiveShadow = true;
-            }
+            if (obj.isMesh) { obj.castShadow = true; obj.receiveShadow = true; }
           });
           resolve(model);
         },
@@ -864,7 +770,6 @@
         }
       );
     });
-
     return modelCache[file];
   }
 
@@ -874,13 +779,10 @@
     const size = new THREE.Vector3();
     box.getSize(size);
     clone.scale.multiplyScalar(targetHeight / Math.max(size.y, 0.1));
-
     box = new THREE.Box3().setFromObject(clone);
     const center = new THREE.Vector3();
     box.getCenter(center);
-    clone.position.x -= center.x;
-    clone.position.z -= center.z;
-    clone.position.y -= box.min.y;
+    clone.position.set(clone.position.x - center.x, clone.position.y - box.min.y, clone.position.z - center.z);
     return clone;
   }
 
@@ -888,7 +790,6 @@
     const statusEl = $("loadStatus");
     const barEl = $("loadBar");
     const loadingEl = $("loading");
-
     if (statusEl) statusEl.textContent = "Loading buildings...";
     if (barEl) barEl.style.width = "0%";
 
@@ -896,9 +797,7 @@
     for (let i = 0; i < BUILDINGS.length; i++) {
       const file = BUILDINGS[i];
       if (statusEl) statusEl.textContent = `Loading ${file} (${i + 1}/${BUILDINGS.length})...`;
-      try {
-        loaded.push(await loadModel(file, BUILDING_TIMEOUT_MS));
-      } catch (_) {}
+      try { loaded.push(await loadModel(file, BUILDING_TIMEOUT_MS)); } catch (_) {}
       if (barEl) barEl.style.width = Math.round(((i + 1) / BUILDINGS.length) * 80) + "%";
     }
 
@@ -906,26 +805,26 @@
     [-150, -50, 50, 150].forEach(x => {
       [-150, -50, 50, 150].forEach(z => {
         if (!loaded.length) return;
-        const building = prepareBuilding(loaded[Math.floor(Math.random() * loaded.length)], 16 + Math.random() * 24);
-        building.position.x += x + (Math.random() - 0.5) * 9;
-        building.position.z += z + (Math.random() - 0.5) * 9;
-        building.scale.multiplyScalar(0.85 + Math.random() * 0.3);
-        scene.add(building);
-        buildingBoxes.push(new THREE.Box3().setFromObject(building));
+        const b = prepareBuilding(loaded[Math.floor(Math.random() * loaded.length)], 16 + Math.random() * 24);
+        b.position.x += x + (Math.random() - 0.5) * 9;
+        b.position.z += z + (Math.random() - 0.5) * 9;
+        b.scale.multiplyScalar(0.85 + Math.random() * 0.3);
+        scene.add(b);
+        buildingBoxes.push(new THREE.Box3().setFromObject(b));
         count++;
       });
     });
 
     for (let i = 0; i < 18 && loaded.length; i++) {
-      const building = prepareBuilding(loaded[i % loaded.length], 28 + Math.random() * 45);
+      const b = prepareBuilding(loaded[i % loaded.length], 28 + Math.random() * 45);
       const side = i % 4;
-      const distance = 220 + Math.random() * 100;
-      if (side === 0) building.position.set(distance, 0, Math.random() * 450 - 225);
-      if (side === 1) building.position.set(-distance, 0, Math.random() * 450 - 225);
-      if (side === 2) building.position.set(Math.random() * 450 - 225, 0, distance);
-      if (side === 3) building.position.set(Math.random() * 450 - 225, 0, -distance);
-      scene.add(building);
-      buildingBoxes.push(new THREE.Box3().setFromObject(building));
+      const dist = 220 + Math.random() * 100;
+      if (side === 0) b.position.set(dist, 0, Math.random() * 450 - 225);
+      if (side === 1) b.position.set(-dist, 0, Math.random() * 450 - 225);
+      if (side === 2) b.position.set(Math.random() * 450 - 225, 0, dist);
+      if (side === 3) b.position.set(Math.random() * 450 - 225, 0, -dist);
+      scene.add(b);
+      buildingBoxes.push(new THREE.Box3().setFromObject(b));
       count++;
     }
 
@@ -941,19 +840,15 @@
     const group = new THREE.Group();
     const flameMat = new THREE.MeshBasicMaterial({ color: 0x38e8ff, transparent: true, opacity: 0.9 });
     const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 });
-
     [-0.52, 0.52].forEach(x => {
       const cone = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.5, 10), flameMat);
       cone.rotation.x = Math.PI / 2;
       cone.position.set(x, 0.55, 2.55);
-      group.add(cone);
-
       const core = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.95, 8), coreMat);
       core.rotation.x = Math.PI / 2;
       core.position.set(x, 0.55, 2.35);
-      group.add(core);
+      group.add(cone, core);
     });
-
     group.visible = false;
     player.add(group);
     nitroFlames = group;
@@ -964,11 +859,7 @@
     player.position.set(0, 0, 25);
     scene.add(player);
     createNitroFlames();
-
-    fallbackBody = new THREE.Mesh(
-      new THREE.BoxGeometry(2, 1, 4),
-      new THREE.MeshStandardMaterial({ color: 0x101820, metalness: 0.7, roughness: 0.25 })
-    );
+    fallbackBody = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 4), new THREE.MeshStandardMaterial({ color: 0x101820, metalness: 0.7, roughness: 0.25 }));
     fallbackBody.position.y = 0.8;
     player.add(fallbackBody);
   }
@@ -1008,7 +899,6 @@
   async function selectVehicle(name) {
     selectedVehicle = name;
     if ($("hudVehicle")) $("hudVehicle").textContent = "The OG    !!";
-
     const file = VEHICLES[name];
     if (!file) return;
 
@@ -1019,7 +909,6 @@
       box.getSize(size);
       const targetLength = name === "STREET BIKE" ? 2.8 : 4.5;
       model.scale.multiplyScalar(targetLength / Math.max(size.x, size.z, 0.1));
-
       const adjusted = new THREE.Box3().setFromObject(model);
       const center = new THREE.Vector3();
       adjusted.getCenter(center);
@@ -1032,7 +921,6 @@
         fallbackBody.material.dispose();
         fallbackBody = null;
       }
-
       player.add(model);
       vehicleModel = model;
       findWheels(model);
@@ -1042,10 +930,8 @@
   function initShowroom() {
     const host = $("showroomCanvas");
     if (!host || showroomRenderer) return;
-
     showroomScene = new THREE.Scene();
     showroomScene.background = new THREE.Color(0x071524);
-
     showroomCamera = new THREE.PerspectiveCamera(45, host.clientWidth / Math.max(host.clientHeight, 1), 0.1, 100);
     showroomCamera.position.set(0, 2.2, 6.2);
     showroomCamera.lookAt(0, 0.8, 0);
@@ -1080,12 +966,10 @@
       box.getSize(size);
       const targetLen = name === "STREET BIKE" ? 3.2 : 4.4;
       model.scale.multiplyScalar(targetLen / Math.max(size.x, size.z, 0.1));
-
       const adj = new THREE.Box3().setFromObject(model);
       const center = new THREE.Vector3();
       adj.getCenter(center);
       model.position.set(-center.x, model.position.y - adj.min.y, -center.z);
-
       if (showroomModel) showroomScene.remove(showroomModel);
       showroomModel = model;
       showroomScene.add(showroomModel);
@@ -1107,9 +991,7 @@
   }
 
   function updateHeadlights() {
-    headlights.forEach(light => {
-      light.intensity = lightsOn && nightMode ? 3.2 : 0;
-    });
+    headlights.forEach(light => { light.intensity = lightsOn && nightMode ? 3.2 : 0; });
   }
 
   function setNight(enabled) {
@@ -1124,8 +1006,7 @@
     for (const car of trafficCars) {
       const dx = Math.abs(x - car.position.x);
       const dz = Math.abs(z - car.position.z);
-      const hit = car.userData.axis === "z" ? dx < 2.4 && dz < 3.4 : dx < 3.4 && dz < 2.4;
-      if (hit) return true;
+      if (car.userData.axis === "z" ? dx < 2.4 && dz < 3.4 : dx < 3.4 && dz < 2.4) return true;
     }
     return false;
   }
@@ -1135,8 +1016,7 @@
     const radius = selectedVehicle === "STREET BIKE" ? 0.9 : 1.5;
     const length = selectedVehicle === "STREET BIKE" ? 1.6 : 2.5;
     const carBox = new THREE.Box3(new THREE.Vector3(x - radius, 0, z - length), new THREE.Vector3(x + radius, 2.5, z + length));
-    if (buildingBoxes.some(box => carBox.intersectsBox(box))) return true;
-    return isTrafficBlocked(x, z);
+    return buildingBoxes.some(box => carBox.intersectsBox(box)) || isTrafficBlocked(x, z);
   }
 
   function respawnOnRoad() {
@@ -1179,10 +1059,7 @@
     const fill = $("nitroBarFill");
     const label = $("nitroBarLabel");
     if (!wrap) return;
-    if (!started) {
-      wrap.style.display = "none";
-      return;
-    }
+    if (!started) { wrap.style.display = "none"; return; }
     wrap.style.display = "block";
     const pct = Math.max(0, Math.min(100, Math.round(nitroMeter)));
     if (fill) fill.style.width = pct + "%";
@@ -1194,58 +1071,38 @@
     const backward = keys.s || keys.arrowdown || touch.brake;
     const left = keys.a || keys.arrowleft || touch.left;
     const right = keys.d || keys.arrowright || touch.right;
-
     const wantsNitro = keys.shift || touch.nitro;
     nitroActive = wantsNitro && nitroMeter > 2;
     driftActive = keys[" "] || touch.drift;
 
-    if (nitroActive) {
-      nitroMeter = Math.max(0, nitroMeter - delta * 26);
-    } else {
-      nitroMeter = Math.min(100, nitroMeter + delta * 14);
-    }
-
+    nitroMeter = nitroActive ? Math.max(0, nitroMeter - delta * 26) : Math.min(100, nitroMeter + delta * 14);
     const steering = (right ? 1 : 0) - (left ? 1 : 0);
     steerValue = THREE.MathUtils.lerp(steerValue, steering, Math.min(1, delta * 9));
 
-    if (forward) {
-      speed += (nitroActive ? 96 : 68) * delta;
-    } else if (nitroActive) {
-      speed += 74 * delta;
-    } else if (backward) {
-      speed -= 62 * delta;
-    } else {
-      speed *= Math.pow(0.982, delta * 60);
-    }
+    if (forward) speed += (nitroActive ? 96 : 68) * delta;
+    else if (nitroActive) speed += 74 * delta;
+    else if (backward) speed -= 62 * delta;
+    else speed *= Math.pow(0.982, delta * 60);
 
     const maxSpeed = nitroActive ? 192 : 165;
-    if (nitroActive && speed < 96) {
-      speed = Math.min(96, speed + 110 * delta);
-    }
+    if (nitroActive && speed < 96) speed = Math.min(96, speed + 110 * delta);
     speed = THREE.MathUtils.clamp(speed, -45, maxSpeed);
 
     const moving = Math.abs(speed) > 0.5;
     const reverse = speed < -0.5;
     const steeringPower = Math.min(Math.abs(speed) / 20, 1);
-
-    if (moving) {
-      heading += steerValue * delta * 2.15 * (driftActive ? 1.24 : 1.0) * steeringPower * (reverse ? -1 : 1);
-    }
+    if (moving) heading += steerValue * delta * 2.15 * (driftActive ? 1.24 : 1.0) * steeringPower * (reverse ? -1 : 1);
 
     const forwardX = Math.sin(heading);
     const forwardZ = -Math.cos(heading);
     const sideX = Math.cos(heading);
     const sideZ = Math.sin(heading);
 
-    if (driftActive && moving) {
-      lateralSpeed = THREE.MathUtils.clamp(lateralSpeed + steerValue * delta * 17, -12.5, 12.5);
-    } else {
-      lateralSpeed *= Math.pow(0.86, delta * 60);
-    }
+    if (driftActive && moving) lateralSpeed = THREE.MathUtils.clamp(lateralSpeed + steerValue * delta * 17, -12.5, 12.5);
+    else lateralSpeed *= Math.pow(0.86, delta * 60);
 
     const nextX = player.position.x + (forwardX * speed + sideX * lateralSpeed) * delta;
     const nextZ = player.position.z + (forwardZ * speed + sideZ * lateralSpeed) * delta;
-
     if (!isBlocked(nextX, nextZ)) {
       player.position.x = nextX;
       player.position.z = nextZ;
@@ -1253,10 +1110,7 @@
       const bounceSign = speed >= 0 ? -1 : 1;
       const pushX = player.position.x + forwardX * bounceSign * 0.45;
       const pushZ = player.position.z + forwardZ * bounceSign * 0.45;
-      if (!isBlocked(pushX, pushZ)) {
-        player.position.x = pushX;
-        player.position.z = pushZ;
-      }
+      if (!isBlocked(pushX, pushZ)) { player.position.x = pushX; player.position.z = pushZ; }
       speed *= -0.25;
       lateralSpeed *= -0.25;
     }
@@ -1270,7 +1124,6 @@
       player.rotation.z = bodyTilt;
     }
     vehicleWheels.forEach(w => { w.rotation.x += speed * delta * 0.22; });
-
     if ($("speed")) $("speed").textContent = Math.round(Math.abs(speed));
     renderer.toneMappingExposure = nitroActive ? 1.18 : 1.1;
 
@@ -1284,11 +1137,7 @@
       rush = document.createElement("div");
       rush.id = "nitroRushOverlay";
       Object.assign(rush.style, {
-        position: "fixed",
-        inset: "0",
-        pointerEvents: "none",
-        zIndex: "95",
-        opacity: "0",
+        position: "fixed", inset: "0", pointerEvents: "none", zIndex: "95", opacity: "0",
         transition: "opacity 0.08s ease",
         background: "radial-gradient(circle at center, transparent 48%, rgba(0, 212, 255, 0.28) 100%)",
         boxShadow: "inset 0 0 70px rgba(0, 200, 255, 0.55)"
@@ -1300,22 +1149,16 @@
     updateBrakeLights(backward && speed > 1, backward && speed <= 1);
     checkNearMiss();
     updateNitroHud();
-
     if (nitroActive) playNitroBoostCue();
     if (driftActive && Math.abs(speed) > 25) playDriftScreech();
 
     if (selectedMode === "TRAFFIC RACE" && !raceFinished) {
       raceDistance += Math.max(0, speed) * delta;
       let ahead = 0;
-      trafficCars.forEach(car => {
-        if (car.userData.axis === "z" && car.position.z < player.position.z) ahead++;
-      });
+      trafficCars.forEach(car => { if (car.userData.axis === "z" && car.position.z < player.position.z) ahead++; });
       raceRank = ahead + 1;
       setHudMode(`RACE #${raceRank} • ${Math.min(100, Math.round((raceDistance / raceTarget) * 100))}%`);
-      if (raceDistance >= raceTarget) {
-        raceFinished = true;
-        showModeBanner(`FINISH! Rank #${raceRank}`);
-      }
+      if (raceDistance >= raceTarget) { raceFinished = true; showModeBanner(`FINISH! Rank #${raceRank}`); }
     } else if (selectedMode === "DRIFT RUSH") {
       if (driftActive && Math.abs(speed) > 25) {
         driftCombo = Math.min(5, driftCombo + delta * 0.45);
@@ -1331,7 +1174,6 @@
 
   function updateCamera(delta) {
     if (!player) return;
-
     const targetFov = nitroActive && Math.abs(speed) > 15 ? 72 : 68;
     camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, Math.min(1, delta * 9));
     camera.updateProjectionMatrix();
@@ -1349,20 +1191,16 @@
       cameraTarget.set(player.position.x + forwardX * 16, 1.25, player.position.z + forwardZ * 16);
     } else {
       const distance = 9.8 + (nitroActive ? 0.9 : 0);
-      const height = 4.25;
-      const desired = new THREE.Vector3(player.position.x - forwardX * distance, height, player.position.z - forwardZ * distance);
+      const desired = new THREE.Vector3(player.position.x - forwardX * distance, 4.25, player.position.z - forwardZ * distance);
       camera.position.lerp(desired, 1 - Math.pow(0.0012, delta));
       cameraTarget.set(player.position.x + forwardX * 4.5, 1.3, player.position.z + forwardZ * 4.5);
     }
-
     camera.lookAt(cameraTarget);
   }
 
   function resetCamera() {
     cameraMode = "chase";
-    document.querySelectorAll(".cam").forEach(button => {
-      button.classList.toggle("active", button.dataset.camera === "chase");
-    });
+    document.querySelectorAll(".cam").forEach(button => button.classList.toggle("active", button.dataset.camera === "chase"));
   }
 
   function showModeBanner(text) {
@@ -1371,22 +1209,10 @@
       banner = document.createElement("div");
       banner.id = "modeBanner";
       Object.assign(banner.style, {
-        position: "fixed",
-        top: "58px",
-        left: "50%",
-        transform: "translateX(-50%)",
-        zIndex: "80",
-        padding: "6px 16px",
-        borderRadius: "999px",
-        background: "rgba(9, 18, 32, 0.86)",
-        border: "1px solid rgba(255, 215, 110, 0.55)",
-        color: "#ffd966",
-        fontSize: "13px",
-        fontWeight: "700",
-        pointerEvents: "none",
-        opacity: "0",
-        transition: "opacity 0.25s ease",
-        whiteSpace: "nowrap"
+        position: "fixed", top: "58px", left: "50%", transform: "translateX(-50%)", zIndex: "80",
+        padding: "6px 16px", borderRadius: "999px", background: "rgba(9, 18, 32, 0.86)",
+        border: "1px solid rgba(255, 215, 110, 0.55)", color: "#ffd966", fontSize: "13px",
+        fontWeight: "700", pointerEvents: "none", opacity: "0", transition: "opacity 0.25s ease", whiteSpace: "nowrap"
       });
       document.body.appendChild(banner);
     }
@@ -1396,33 +1222,19 @@
   }
 
   function resetModeState(mode) {
-    raceDistance = 0;
-    raceTarget = 1800;
-    raceRank = trafficCars.length + 1;
-    raceFinished = false;
-    driftScore = 0;
-    driftCombo = 1;
-    nitroMeter = 100;
+    raceDistance = 0; raceTarget = 1800; raceRank = trafficCars.length + 1; raceFinished = false;
+    driftScore = 0; driftCombo = 1; nitroMeter = 100;
 
     if (mode === "TRAFFIC RACE") {
-      player.position.set(4.5, 0, 340);
-      heading = 0;
-      speed = 45;
-      lateralSpeed = 0;
+      player.position.set(4.5, 0, 340); heading = 0; speed = 45; lateralSpeed = 0;
       const lanes = [-104.5, -95.5, -4.5, 4.5, 95.5, 104.5];
       trafficCars.forEach((car, i) => {
-        car.userData.axis = "z";
-        car.userData.direction = 1;
-        car.userData.speed = 28 + (i % 6) * 4.5;
-        car.position.set(lanes[i % lanes.length], 0, 300 - i * 48);
-        car.rotation.y = Math.PI;
+        car.userData.axis = "z"; car.userData.direction = 1; car.userData.speed = 28 + (i % 6) * 4.5;
+        car.position.set(lanes[i % lanes.length], 0, 300 - i * 48); car.rotation.y = Math.PI;
       });
       showModeBanner("TRAFFIC RACE — Finish 1800m!");
     } else if (mode === "DRIFT RUSH") {
-      player.position.set(0, 0, 25);
-      heading = 0;
-      speed = 0;
-      lateralSpeed = 0;
+      player.position.set(0, 0, 25); heading = 0; speed = 0; lateralSpeed = 0;
       showModeBanner("DRIFT RUSH — Hold SPACE / DRIFT!");
     } else {
       showModeBanner("OPEN WORLD — Free roam");
@@ -1449,12 +1261,9 @@
 
     const modeContainer = document.querySelector(".mode")?.parentElement;
     if (modeContainer && !modeContainer.querySelector('[data-mode="TRAFFIC RACE"]')) {
-      [["TRAFFIC RACE", "TRAFFIC RACE"], ["DRIFT RUSH", "DRIFT RUSH"]].forEach(([label, value]) => {
+      ["TRAFFIC RACE", "DRIFT RUSH"].forEach(value => {
         const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "mode";
-        btn.dataset.mode = value;
-        btn.textContent = label;
+        btn.type = "button"; btn.className = "mode"; btn.dataset.mode = value; btn.textContent = value;
         modeContainer.appendChild(btn);
       });
     }
@@ -1481,23 +1290,11 @@
     });
 
     const returnToMenu = (resetPos = false) => {
-      started = false;
-      speed = 0;
-      lateralSpeed = 0;
-      bodyTilt = 0;
-      nitroActive = false;
-      if (resetPos) {
-        heading = 0;
-        steerValue = 0;
-        player.position.set(0, 0, 25);
-        player.rotation.set(0, 0, 0);
-      } else {
-        player.rotation.z = 0;
-      }
-      resetCamera();
-      updateNitroHud();
-      $("menu")?.classList.remove("hidden");
-      $("gameUI")?.classList.add("hidden");
+      started = false; speed = 0; lateralSpeed = 0; bodyTilt = 0; nitroActive = false;
+      if (resetPos) { heading = 0; steerValue = 0; player.position.set(0, 0, 25); player.rotation.set(0, 0, 0); }
+      else player.rotation.z = 0;
+      resetCamera(); updateNitroHud();
+      $("menu")?.classList.remove("hidden"); $("gameUI")?.classList.add("hidden");
       updateShowroom(selectedVehicle);
     };
 
@@ -1513,20 +1310,13 @@
     const lightParent = $("lightBtn")?.parentElement;
     if (lightParent && !$("respawnBtn")) {
       const rBtn = document.createElement("button");
-      rBtn.id = "respawnBtn";
-      rBtn.type = "button";
-      rBtn.textContent = "RESPAWN (R)";
+      rBtn.id = "respawnBtn"; rBtn.type = "button"; rBtn.textContent = "RESPAWN (R)";
       rBtn.addEventListener("click", () => { if (started) respawnOnRoad(); });
       lightParent.appendChild(rBtn);
 
       const sBtn = document.createElement("button");
-      sBtn.id = "sfxMuteBtn";
-      sBtn.type = "button";
-      sBtn.textContent = "SFX ON";
-      sBtn.addEventListener("click", () => {
-        sfxMuted = !sfxMuted;
-        sBtn.textContent = sfxMuted ? "SFX OFF" : "SFX ON";
-      });
+      sBtn.id = "sfxMuteBtn"; sBtn.type = "button"; sBtn.textContent = "SFX ON";
+      sBtn.addEventListener("click", () => { sfxMuted = !sfxMuted; sBtn.textContent = sfxMuted ? "SFX OFF" : "SFX ON"; });
       lightParent.appendChild(sBtn);
     }
 
@@ -1550,23 +1340,15 @@
       keys[k] = true;
       if (k === "r" && started) respawnOnRoad();
     });
-    window.addEventListener("keyup", e => {
-      keys[e.key.toLowerCase()] = false;
-    });
+    window.addEventListener("keyup", e => { keys[e.key.toLowerCase()] = false; });
   }
 
   function setupTouchControls() {
     const bindElement = (el, prop) => {
       if (!el || el.dataset.wdBound === prop) return;
       el.dataset.wdBound = prop;
-
-      const start = e => {
-        if (e.cancelable && e.type === "touchstart") e.preventDefault();
-        unlockAudioOnGesture();
-        touch[prop] = true;
-      };
+      const start = e => { if (e.cancelable && e.type === "touchstart") e.preventDefault(); unlockAudioOnGesture(); touch[prop] = true; };
       const end = () => { touch[prop] = false; };
-
       el.addEventListener("touchstart", start, { passive: false });
       el.addEventListener("touchend", end, { passive: false });
       el.addEventListener("touchcancel", end, { passive: false });
@@ -1574,48 +1356,33 @@
       el.addEventListener("pointerup", end);
       el.addEventListener("pointercancel", end);
       el.addEventListener("pointerleave", end);
-
       if (prop === "nitro") {
-        el.addEventListener("mousedown", e => {
-          if (e.button !== 0) return;
-          unlockAudioOnGesture();
-          touch.nitro = true;
-        });
+        el.addEventListener("mousedown", e => { if (e.button === 0) { unlockAudioOnGesture(); touch.nitro = true; } });
         window.addEventListener("mouseup", () => { touch.nitro = false; });
         el.addEventListener("click", () => {
-          unlockAudioOnGesture();
-          touch.nitro = true;
+          unlockAudioOnGesture(); touch.nitro = true;
           clearTimeout(el._nitroTimer);
           el._nitroTimer = setTimeout(() => { touch.nitro = false; }, 1100);
         });
       }
     };
-
     [["btnLeft", "left"], ["btnRight", "right"], ["btnGas", "accelerate"], ["btnBrake", "brake"], ["btnNitro", "nitro"], ["btnDrift", "drift"]]
       .forEach(([id, prop]) => bindElement($(id), prop));
-
-    document.querySelectorAll('[data-nitro], [data-action="nitro"], .btn-nitro, .nitro-btn')
-      .forEach(el => bindElement(el, "nitro"));
+    document.querySelectorAll('[data-nitro], [data-action="nitro"], .btn-nitro, .nitro-btn').forEach(el => bindElement(el, "nitro"));
   }
 
   function animate() {
     requestAnimationFrame(animate);
     const delta = Math.min(clock.getDelta(), 0.05);
-
     if (modeBannerTimer > 0) {
       modeBannerTimer -= delta;
       if (modeBannerTimer <= 0 && $("modeBanner")) $("modeBanner").style.opacity = "0";
     }
-
-    if (started) {
-      updateDriving(delta);
-      updateTraffic(delta);
-      updateCamera(delta);
-    } else if (showroomRenderer && showroomScene && showroomCamera) {
+    if (started) { updateDriving(delta); updateTraffic(delta); updateCamera(delta); }
+    else if (showroomRenderer && showroomScene && showroomCamera) {
       if (showroomModel) showroomModel.rotation.y += delta * 0.45;
       showroomRenderer.render(showroomScene, showroomCamera);
     }
-
     renderer.render(scene, camera);
   }
 
