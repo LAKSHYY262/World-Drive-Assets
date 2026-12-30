@@ -4,7 +4,7 @@
   window.worldDriveBuild = BUILD_TAG;
   window.worldDriveStarted = true;
 
-  const BASE = "https://raw.githubusercontent.com/LAKSHYY262/World-Drive-Assets/main/";
+ const BASE = "./";
 
   const VEHICLES = {
     "SPORTS CAR": "black-sports-car.glb",
