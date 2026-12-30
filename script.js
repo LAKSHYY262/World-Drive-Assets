@@ -10,13 +10,14 @@
     "SPORTS CAR": "black-sports-car.glb",
     "BLACK CAR": "black-car.glb",
     "STREET BIKE": "blue-street-motorbike.glb"
+    
   };
 
   const BUILDINGS = [
     "art-deco-skyscraper.glb",
     "brutalist-concrete-building.glb",
     "abandoned-apartment-building.glb",
-    "abandoned-hotel.glb",
+  
     "abandoned-city-block.glb",
     "airport-terminal-building.glb",
     "auto-repair-garage.glb",
@@ -41,7 +42,7 @@
     "Winning Speech - Karan Aujla.mp3",
     
     
-    "KALYANI (Remix)(KoshalWorld.Com).mp3",
+   
     "Luxury - Cheema Y.mp3",
     "WARNING_320(KoshalWorld.Com).mp3"
   ];
