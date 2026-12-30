@@ -913,7 +913,9 @@ const BUILDINGS = [
       const box = new THREE.Box3().setFromObject(model);
       const size = new THREE.Vector3();
       box.getSize(size);
-      const targetLength = name === "STREET BIKE" ? 2.8 : 4.5;
+      const isBike = name.includes("BIKE");
+const isAuto = name.includes("AUTO");
+const targetLength = isBike ? 2.8 : (isAuto ? 3.2 : 4.5);
       model.scale.multiplyScalar(targetLength / Math.max(size.x, size.z, 0.1));
       const adjusted = new THREE.Box3().setFromObject(model);
       const center = new THREE.Vector3();
