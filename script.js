@@ -1603,7 +1603,77 @@
     const observer = new MutationObserver(attach);
     observer.observe(document.body || document.documentElement, { childList: true, subtree: true });
   }
+(() => {
+  const pedalMap = [
+    { id: 'accelerate', keys: ['KeyW', 'ArrowUp'], flag: 'accelerate' },
+    { id: 'brake', keys: ['KeyS', 'ArrowDown'], flag: 'brake' },
+    { id: 'nitro', keys: ['ShiftLeft', 'ShiftRight'], flag: 'nitro' },
+    { id: 'drift', keys: ['Space'], flag: 'drift' }
+  ];
 
+  window.worldDrivePedals = window.worldDrivePedals || {
+    accelerate: false,
+    brake: false,
+    nitro: false,
+    drift: false
+  };
+
+  const dispatchKey = (code, type) => {
+    const key = code === 'ArrowUp' ? 'ArrowUp'
+      : code === 'ArrowDown' ? 'ArrowDown'
+      : code === 'Space' ? ' '
+      : code.startsWith('Shift') ? 'Shift'
+      : code.replace('Key', '').toLowerCase();
+
+    const ev = new KeyboardEvent(type, {
+      code,
+      key,
+      bubbles: true,
+      cancelable: true
+    });
+    window.dispatchEvent(ev);
+    document.dispatchEvent(ev);
+  };
+
+  const setPedal = (item, active) => {
+    window.worldDrivePedals[item.flag] = active;
+    item.keys.forEach((code) => dispatchKey(code, active ? 'keydown' : 'keyup'));
+  };
+
+  const bindPedals = () => {
+    pedalMap.forEach((item) => {
+      const el = document.getElementById(item.id);
+      if (!el || el.dataset.wdBound === '1') return;
+      el.dataset.wdBound = '1';
+      el.style.touchAction = 'none';
+
+      const onDown = (e) => {
+        e.preventDefault();
+        if (el.setPointerCapture && e.pointerId !== undefined) {
+          try { el.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+        setPedal(item, true);
+      };
+
+      const onUp = (e) => {
+        e.preventDefault();
+        setPedal(item, false);
+      };
+
+      el.addEventListener('pointerdown', onDown, { passive: false });
+      el.addEventListener('pointerup', onUp, { passive: false });
+      el.addEventListener('pointercancel', onUp, { passive: false });
+      el.addEventListener('lostpointercapture', onUp);
+      el.addEventListener('mouseleave', () => setPedal(item, false));
+    });
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bindPedals);
+  } else {
+    bindPedals();
+  }
+})();
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
   } else {
