@@ -9,21 +9,26 @@
   const VEHICLES = {
     "SPORTS CAR": "black-sports-car.glb",
     "BLACK CAR": "black-car.glb",
-    "STREET BIKE": "blue-street-motorbike.glb"
-    
+    "1990s SUPERCAR": "1990s-supercar.glb",
+    "1970s COUPE": "1970s-personal-luxury-coupe.glb",
+    "VINTAGE CAR": "1920s-vintage-touring-car.glb",
+    "AUTO RICKSHAW": "auto-rickshaw.glb",
+    "STREET BIKE": "blue-street-motorbike.glb",
+    "SPORT BIKE": "blue-sport-bike-motorcycle.glb",
+    "CRUISER BIKE": "black-cruiser-motorcycle.glb",
+    "TOURING BIKE": "adventure-touring-motorcycle.glb"
   };
-
-  const BUILDINGS = [
+const BUILDINGS = [
     "art-deco-skyscraper.glb",
     "brutalist-concrete-building.glb",
     "abandoned-apartment-building.glb",
-  
     "abandoned-city-block.glb",
     "airport-terminal-building.glb",
     "auto-repair-garage.glb",
-    "abandoned-gas-station.glb"
+    "abandoned-gas-station.glb",
+    "abandoned-train-station.glb"
   ];
-
+  
   const TRACKS = [
     
     "Brown Rang - Yo Yo Honey Singh.mp3",
