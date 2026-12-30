@@ -24,7 +24,7 @@
   ];
 
   const TRACKS = [
-    "52 Bars - Karan Aujla.mp3",
+    
     "Brown Rang - Yo Yo Honey Singh.mp3",
     "Built Different - Saabi Bhinder.mp3",
     "CEO - Cheema Y.mp3",
@@ -32,15 +32,15 @@
     "Invincible_1.mp3",
     "Jug Jug Jeeve.mp3",
     "Legend - Sidhu Moose Wala.mp3",
-    "Old Skool Ft. Sidhu Moose Wala - Prem Dhillon.mp3",
+    
     "Same Beef (Full Song) - Sidhu Moose Wala.mp3",
     "So High (Mar Gaye Oye Loko) - Sidhu Moose Wala.mp3",
     "The Last Ride - Sidhu Moose Wala.mp3",
     "Trump.mp3",
     "Tutor - Cheema Y.mp3",
     "Winning Speech - Karan Aujla.mp3",
-    "Bairan (Duet Version)_320(KoshalWorld.Com).mp3",
-    "Barsaat_320(KoshalWorld.Com).mp3",
+    
+    
     "KALYANI (Remix)(KoshalWorld.Com).mp3",
     "Luxury - Cheema Y.mp3",
     "WARNING_320(KoshalWorld.Com).mp3"
@@ -1385,6 +1385,233 @@
     }
     renderer.render(scene, camera);
   }
+  (() => {
+  const inputState = {
+    accelerate: false,
+    nitro: false,
+    brake: false,
+    left: false,
+    right: false
+  };
+
+  // 1. Common IDs/selectors for Accelerate & Nitro (tumhare HTML ke hisaab se match karega)
+  const ACCEL_SELECTORS = [
+    '#accelerate', '#accel', '#btn-accelerate', '#btn-accel',
+    '[data-control="accelerate"]', '[data-action="accelerate"]',
+    '.accelerate-btn', '.accel-btn'
+  ];
+
+  const NITRO_SELECTORS = [
+    '#nitro', '#boost', '#btn-nitro', '#btn-boost',
+    '[data-control="nitro"]', '[data-action="nitro"]',
+    '.nitro-btn', '.boost-btn'
+  ];
+
+  function findControls() {
+    const accelEls = new Set();
+    const nitroEls = new Set();
+
+    ACCEL_SELECTORS.forEach((sel) => document.querySelectorAll(sel).forEach((el) => accelEls.add(el)));
+    NITRO_SELECTORS.forEach((sel) => document.querySelectorAll(sel).forEach((el) => nitroEls.add(el)));
+
+    // Fallback: text se button dhoondna agar ID/class alag ho
+    document.querySelectorAll('button, [role="button"], .btn, div').forEach((el) => {
+      if (el.children.length > 2) return;
+      const txt = (el.textContent || '').trim().toLowerCase();
+      if (txt === 'accelerate' || txt === 'accel' || txt === 'gas') accelEls.add(el);
+      if (txt === 'nitro' || txt === 'boost') nitroEls.add(el);
+    });
+
+    return {
+      accel: Array.from(accelEls),
+      nitro: Array.from(nitroEls)
+    };
+  }
+
+  // 2. Invisible overlay ya HUD layer jo click rok rahi ho use fix karna
+  function unblockHudLayers() {
+    const style = document.createElement('style');
+    style.id = 'wd-input-fix-style';
+    style.textContent = `
+      .hud, .controls, .touch-controls, .overlay-controls, #controls, #hud {
+        pointer-events: none;
+      }
+      #accelerate, #accel, #btn-accelerate, #btn-accel,
+      #nitro, #boost, #btn-nitro, #btn-boost,
+      [data-control="accelerate"], [data-control="nitro"],
+      .accelerate-btn, .accel-btn, .nitro-btn, .boost-btn {
+        position: relative;
+        z-index: 9999;
+        pointer-events: auto !important;
+        touch-action: none !important;
+        user-select: none !important;
+        -webkit-user-select: none !important;
+        -webkit-touch-callout: none !important;
+      }
+    `;
+    if (!document.getElementById(style.id)) {
+      document.head.appendChild(style);
+    }
+  }
+
+  function setState(key, value) {
+    inputState[key] = Boolean(value);
+
+    // Global bridge objects taaki existing game loop turant read kar sake
+    window.controls = Object.assign({}, window.controls || {}, inputState);
+    window.input = Object.assign({}, window.input || {}, inputState);
+
+    if (key === 'accelerate') {
+      window.isAccelerating = inputState.accelerate;
+      window.acceleratePressed = inputState.accelerate;
+    }
+    if (key === 'nitro') {
+      window.isNitroActive = inputState.nitro;
+      window.nitroPressed = inputState.nitro;
+    }
+
+    // Agar game mein direct handler functions hain
+    if (inputState.accelerate && typeof window.accelerate === 'function') {
+      window.accelerate();
+    }
+    if (inputState.nitro && typeof window.activateNitro === 'function') {
+      window.activateNitro();
+    }
+  }
+
+  // 3. Pointer + Touch hold binding (Android Capacitor WebView / Redmi 14C 5G friendly)
+  function bindHoldButton(el, key) {
+    if (!el || el.dataset.wdBound === '1') return;
+    el.dataset.wdBound = '1';
+
+    const press = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof el.setPointerCapture === 'function' && e.pointerId !== undefined) {
+        try { el.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      el.classList.add('is-active', 'active', 'pressed');
+      setState(key, true);
+    };
+
+    const release = (e) => {
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      el.classList.remove('is-active', 'active', 'pressed');
+      setState(key, false);
+    };
+
+    el.addEventListener('pointerdown', press, { passive: false });
+    el.addEventListener('pointerup', release, { passive: false });
+    el.addEventListener('pointercancel', release, { passive: false });
+    el.addEventListener('lostpointercapture', release);
+
+    // Older WebView fallback
+    el.addEventListener('touchstart', press, { passive: false });
+    el.addEventListener('touchend', release, { passive: false });
+    el.addEventListener('touchcancel', release, { passive: false });
+
+    // PC mouse fallback
+    el.addEventListener('mousedown', press);
+    window.addEventListener('mouseup', release);
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  // 4. PC Keyboard controls (Primebook / wireless keyboard)
+  function bindKeyboard() {
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+        e.preventDefault();
+        setState('accelerate', true);
+      }
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'Space') {
+        e.preventDefault();
+        setState('nitro', true);
+      }
+      if (e.code === 'ArrowDown' || e.code === 'KeyS') setState('brake', true);
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') setState('left', true);
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') setState('right', true);
+    }, { passive: false });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'ArrowUp' || e.code === 'KeyW') setState('accelerate', false);
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'Space') setState('nitro', false);
+      if (e.code === 'ArrowDown' || e.code === 'KeyS') setState('brake', false);
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') setState('left', false);
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') setState('right', false);
+    });
+
+    window.addEventListener('blur', () => {
+      setState('accelerate', false);
+      setState('nitro', false);
+      setState('brake', false);
+      setState('left', false);
+      setState('right', false);
+    });
+  }
+
+  // 5. Game loop ke andar speed & nitro apply karne wala hook
+  function patchPhysicsLoop() {
+    const origRAF = window.requestAnimationFrame.bind(window);
+    let patched = false;
+
+    window.requestAnimationFrame = function (cb) {
+      if (patched) return origRAF(cb);
+      patched = true;
+
+      return origRAF(function wrapped(ts) {
+        applyInputToGame();
+        cb(ts);
+        patched = false;
+      });
+    };
+  }
+
+  function applyInputToGame() {
+    // Agar tumhare code mein car / player / vehicle object global hai
+    const car = window.car || window.player || window.vehicle || null;
+    if (car) {
+      if (inputState.accelerate) {
+        if (typeof car.speed === 'number') car.speed = Math.min((car.maxSpeed || 220), car.speed + 2.2);
+        if (typeof car.acceleration === 'number') car.acceleration = Math.max(car.acceleration, 1);
+      }
+      if (inputState.nitro) {
+        if (typeof car.nitro === 'number') car.nitro = Math.max(0, car.nitro - 0.6);
+        if (typeof car.speed === 'number') car.speed = Math.min((car.maxSpeed || 220) * 1.35, car.speed + 4.5);
+        car.boosting = true;
+      } else {
+        car.boosting = false;
+      }
+    }
+  }
+
+  function init() {
+    unblockHudLayers();
+    bindKeyboard();
+    patchPhysicsLoop();
+
+    const attach = () => {
+      const { accel, nitro } = findControls();
+      accel.forEach((el) => bindHoldButton(el, 'accelerate'));
+      nitro.forEach((el) => bindHoldButton(el, 'nitro'));
+    };
+
+    attach();
+    // Dynamic UI / menus ke liye re-check
+    const observer = new MutationObserver(attach);
+    observer.observe(document.body || document.documentElement, { childList: true, subtree: true });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+
+  window.WorldDriveInput = inputState;
+})();
 
   window.addEventListener("resize", () => {
     const mobile = isMobileDevice();
