@@ -1,8 +1,8 @@
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800;900&family=Rajdhani:wght@400;600;700&display=swap');
 
 *{box-sizing:border-box}
-body{margin:0;background:#05080e;color:#fff;font-family:'Rajdhani',sans-serif;overflow:hidden}
-button{font-family:'Orbitron',sans-serif;cursor:pointer;color:#fff;background:#101c2b;border:1px solid #1c9ed0;padding:11px 15px;transition:.2s}
+html,body{margin:0;width:100%;height:100dvh;background:#05080e;color:#fff;font-family:'Rajdhani',sans-serif;overflow:hidden;overscroll-behavior:none}
+button{font-family:'Orbitron',sans-serif;cursor:pointer;color:#fff;background:#101c2b;border:1px solid #1c9ed0;padding:11px 15px;transition:.2s;touch-action:manipulation;white-space:nowrap}
 button:hover,button.active{background:#087ba7;box-shadow:0 0 18px #00baff66}
 .hidden{display:none!important}
 
@@ -20,7 +20,7 @@ button:hover,button.active{background:#087ba7;box-shadow:0 0 18px #00baff66}
 #menu{
  position:fixed;z-index:10;inset:0;overflow:auto;
  background:linear-gradient(90deg,#03070ef2,#06111ddd),url('https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=1800&q=80') center/cover;
- display:flex;flex-direction:column;align-items:center;padding:0 14px 28px
+ display:flex;flex-direction:column;align-items:center;padding:env(safe-area-inset-top,0px) 14px calc(28px + env(safe-area-inset-bottom,0px))
 }
 .top-brand{
  width:100%;text-align:center;padding:10px 12px;margin-bottom:14px;
@@ -33,7 +33,7 @@ button:hover,button.active{background:#087ba7;box-shadow:0 0 18px #00baff66}
 .menu-panel{width:min(680px,96vw);margin:18px auto;background:#07121de8;border:1px solid #167ba5;padding:22px;border-radius:12px;box-shadow:0 0 35px #008ac533}
 .menu-panel h3{font:600 13px Orbitron;color:#48d5ff;letter-spacing:2px;margin:15px 0 10px}
 #vehicleGrid,#modeGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.vehicle,.mode{font-size:10px;min-height:42px}
+.vehicle,.mode{font-size:10px;min-height:42px;white-space:normal}
 
 #showroomBox{
  margin-top:12px;border:1px solid #167ba5;border-radius:10px;
@@ -53,7 +53,7 @@ button:hover,button.active{background:#087ba7;box-shadow:0 0 18px #00baff66}
 #gameCanvas canvas{display:block;width:100%;height:100%}
 #gameUI{position:fixed;inset:0;z-index:5;pointer-events:none}
 #gameUI button,#musicBox,#pausePanel,#driveControls{pointer-events:auto}
-#hud{position:absolute;top:14px;left:14px;right:14px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+#hud{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:calc(12px + env(safe-area-inset-left,0px));right:calc(12px + env(safe-area-inset-right,0px));display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:nowrap}
 #hudVehicle{
  font:900 20px Orbitron;
  letter-spacing:3px;
@@ -62,46 +62,52 @@ button:hover,button.active{background:#087ba7;box-shadow:0 0 18px #00baff66}
  background:#07121dcc;
  padding:6px 14px;
  border:1px solid #1c9ed0;
- border-radius:6px
+ border-radius:6px;
+ max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis
 }
 #hudMode{font:12px Orbitron;color:#d6e7f0;margin-top:5px;text-shadow:0 1px 8px #000}
-#speedBox{display:flex;align-items:baseline;gap:7px;background:#07121dcc;padding:9px 15px;border:1px solid #1b9bc4;border-radius:8px}
+#speedBox{display:flex;align-items:baseline;gap:7px;background:#07121dcc;padding:9px 15px;border:1px solid #1b9bc4;border-radius:8px;flex-shrink:0}
 #speed{font:800 32px Orbitron;color:#fff}
 #speedBox span{font:11px Orbitron;color:#4bdcff}
-.hudButtons{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-.hudButtons button,.cam{font-size:9px;padding:9px}
+.hudButtons{display:flex;gap:6px;flex-wrap:nowrap;justify-content:flex-end;overflow-x:auto;max-width:48vw;scrollbar-width:none}
+.hudButtons::-webkit-scrollbar{display:none}
+.hudButtons button,.cam{font-size:9px;padding:9px;flex-shrink:0}
 
-#cameraControls{position:absolute;top:90px;right:15px;display:flex;gap:5px}
+#cameraControls{position:fixed;top:calc(78px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));display:flex;gap:5px;flex-wrap:nowrap}
 .cam{font-size:9px}
-#musicBox{position:absolute;top:90px;left:14px;width:190px;padding:12px;background:#06111ddd;border:1px solid #167ba5;border-radius:8px}
+#musicBox{position:fixed;top:calc(78px + env(safe-area-inset-top,0px));left:calc(12px + env(safe-area-inset-left,0px));width:190px;padding:12px;background:#06111ddd;border:1px solid #167ba5;border-radius:8px}
 .music-title{font:10px Orbitron;color:#46d6ff;letter-spacing:1px}
 #trackName{font-size:14px;margin:7px 0;color:#d4e5ef;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .music-buttons{display:flex;gap:6px}
 .music-buttons button{flex:1;padding:7px;font-size:10px}
 #volume{width:100%;margin-top:8px;accent-color:#00baff}
 
-#driveControls{position:absolute;bottom:45px;left:18px;right:18px;display:flex;justify-content:space-between;align-items:end}
-.steering,.pedals{display:flex;gap:8px;align-items:end}
-.steering button{width:58px;height:58px;border-radius:50%;font-size:20px;background:#071a2dcc}
-.pedals button{font-size:9px;min-width:65px;height:48px}
+#driveControls{position:fixed;bottom:calc(36px + env(safe-area-inset-bottom,0px));left:calc(14px + env(safe-area-inset-left,0px));right:calc(14px + env(safe-area-inset-right,0px));display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:nowrap}
+.steering,.pedals{display:flex;gap:8px;align-items:flex-end;flex-wrap:nowrap;flex-shrink:0}
+.steering button{width:58px;height:58px;border-radius:50%;font-size:20px;background:#071a2dcc;touch-action:none}
+.pedals button{font-size:9px;min-width:65px;height:48px;touch-action:none}
 #accelerate{background:#087ba7}
 #nitro{border-color:#00e5ff;color:#5ce8ff}
-#helpText{position:absolute;bottom:12px;width:100%;text-align:center;font:9px Orbitron;color:#a9c4d3;letter-spacing:1px;pointer-events:none}
+#helpText{position:fixed;bottom:calc(8px + env(safe-area-inset-bottom,0px));left:0;right:0;text-align:center;font:9px Orbitron;color:#a9c4d3;letter-spacing:1px;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-#pausePanel{position:absolute;inset:0;margin:auto;width:min(320px,90vw);height:max-content;text-align:center;background:#06111df5;border:1px solid #1a9bc4;padding:25px;border-radius:12px;box-shadow:0 0 30px #00aaff55}
+#pausePanel{position:fixed;inset:0;margin:auto;width:min(320px,90vw);height:max-content;text-align:center;background:#06111df5;border:1px solid #1a9bc4;padding:25px;border-radius:12px;box-shadow:0 0 30px #00aaff55}
 #pausePanel h2{font:800 25px Orbitron;color:#4bdcff}
 #pausePanel button{width:100%;margin:6px 0}
 
 @media(max-width:650px){
- #hud{top:8px;left:8px;right:8px;align-items:flex-start}
- #hudVehicle{font-size:13px;padding:5px 10px;letter-spacing:2px}
+ #hud{top:calc(6px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));right:calc(8px + env(safe-area-inset-right,0px));gap:6px}
+ #hudVehicle{font-size:12px;padding:5px 8px;letter-spacing:1.5px;max-width:120px}
  #hudMode{font-size:9px}
- #speed{font-size:23px}.hudButtons button{font-size:8px;padding:7px}
- #cameraControls{top:78px;right:8px}
- #musicBox{top:78px;left:8px;width:150px;padding:8px}
- #driveControls{bottom:42px;left:9px;right:9px}
- .steering button{width:48px;height:48px}
- .pedals{gap:4px}.pedals button{min-width:52px;height:43px;font-size:8px;padding:5px}
- #helpText{font-size:7px;bottom:7px}
+ #speedBox{padding:6px 10px}
+ #speed{font-size:20px}
+ .hudButtons{max-width:44vw;gap:4px}
+ .hudButtons button{font-size:8px;padding:6px}
+ #cameraControls{top:calc(64px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px))}
+ #musicBox{top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));width:142px;padding:7px}
+ #driveControls{bottom:calc(28px + env(safe-area-inset-bottom,0px));left:calc(8px + env(safe-area-inset-left,0px));right:calc(8px + env(safe-area-inset-right,0px));gap:6px}
+ .steering button{width:46px;height:46px;font-size:16px}
+ .pedals{gap:4px}
+ .pedals button{min-width:0;width:auto;padding:5px 7px;height:42px;font-size:7.5px}
+ #helpText{font-size:7px;bottom:calc(6px + env(safe-area-inset-bottom,0px))}
  #vehicleGrid,#modeGrid{grid-template-columns:repeat(2,1fr)}
 }
