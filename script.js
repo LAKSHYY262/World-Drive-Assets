@@ -11,7 +11,7 @@
     "BLACK CAR": "black-car.glb",
     "1990s SUPERCAR": "1990s-supercar.glb",
     "1970s COUPE": "1970s-personal-luxury-coupe.glb",
-    "VINTAGE CAR": "1920s-vintage-touring-car.glb",
+   
     "AUTO RICKSHAW": "auto-rickshaw.glb",
     "STREET BIKE": "blue-street-motorbike.glb",
     "SPORT BIKE": "blue-sport-bike-motorcycle.glb",
