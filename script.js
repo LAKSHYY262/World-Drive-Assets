@@ -1379,7 +1379,50 @@ const targetLength = isBike ? 2.8 : (isAuto ? 3.2 : 4.5);
       .forEach(([id, prop]) => bindElement($(id), prop));
     document.querySelectorAll('[data-nitro], [data-action="nitro"], .btn-nitro, .nitro-btn').forEach(el => bindElement(el, "nitro"));
   }
+function setupGarageButtons() {
+  const host = document.querySelector("#vehicleGrid, .vehicle-grid, #garageButtons")
+    || document.querySelector("[data-vehicle]")?.parentElement;
+  if (!host) return;
 
+  host.innerHTML = "";
+  Object.keys(VEHICLES).forEach(name => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = name;
+    btn.dataset.vehicle = name;
+    btn.className = name === selectedVehicle ? "active selected" : "";
+    btn.addEventListener("click", async () => {
+      host.querySelectorAll("button").forEach(b => b.classList.remove("active", "selected"));
+      btn.classList.add("active", "selected");
+      await selectVehicle(name);
+      updateShowroom(name);
+    });
+    host.appendChild(btn);
+  });
+}
+
+function bindSteerButton(selectors, keyName) {
+  const els = selectors.map(s => document.querySelector(s)).filter(Boolean);
+  els.forEach(el => {
+    el.style.touchAction = "none";
+    const down = e => {
+      e.preventDefault();
+      touch[keyName] = true;
+      keys[keyName === "left" ? "ArrowLeft" : "ArrowRight"] = true;
+    };
+    const up = () => {
+      touch[keyName] = false;
+      keys[keyName === "left" ? "ArrowLeft" : "ArrowRight"] = false;
+    };
+    el.addEventListener("pointerdown", down, { passive: false });
+    ["pointerup", "pointercancel", "pointerleave", "lostpointercapture"].forEach(ev => {
+      el.addEventListener(ev, up);
+    });
+  });
+}
+
+bindSteerButton(["#leftBtn", "#steerLeft", "[data-control='left']", "[data-action='left']"], "left");
+bindSteerButton(["#rightBtn", "#steerRight", "[data-control='right']", "[data-action='right']"], "right");
   function animate() {
     requestAnimationFrame(animate);
     const delta = Math.min(clock.getDelta(), 0.05);
