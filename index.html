@@ -2,110 +2,120 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>WORLD DRIVE</title>
-  <link rel="stylesheet" href="./style.css" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#05080e" />
+  <title>World Drive</title>
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div id="loading">
-    <h2>WORLD DRIVE</h2>
     <div class="loader"></div>
-    <p id="loadStatus">Loading city...</p>
-    <div class="load-track"><div id="loadBar"></div></div>
+    <h2>WORLD DRIVE</h2>
+    <p id="loadStatus">Loading assets...</p>
+    <div class="load-track">
+      <div id="loadBar"></div>
+    </div>
   </div>
 
   <div id="menu">
-    <div class="brand top-brand">THE OG LAKSHAYDEEP PRESENTS</div>
+    <div class="top-brand">WORLD DRIVE // OPEN ROAD EDITION</div>
     <h1>WORLD <span>DRIVE</span></h1>
-    <p class="tagline">BUILD YOUR WORLD • DRIVE YOUR RULES</p>
+    <div class="tagline">GARAGE • CITY • NIGHT RUN</div>
 
     <div class="menu-panel">
-      <h3>SELECT YOUR VEHICLE</h3>
-      <div id="vehicleGrid">
-        <button class="vehicle active" data-car="SPORTS CAR">SPORTS CAR</button>
-        <button class="vehicle" data-car="BLACK CAR">BLACK CAR</button>
-        <button class="vehicle" data-car="STREET BIKE">STREET BIKE</button>
-      </div>
+      <h3>SELECT VEHICLE</h3>
+      <div id="vehicleGrid"></div>
+
+      <h3>SELECT MODE</h3>
+      <div id="modeGrid"></div>
 
       <div id="showroomBox">
         <div id="showroomCanvas"></div>
-        <div id="showroomLabel">SPORTS CAR — black-sports-car.glb</div>
+        <div id="showroomLabel">SHOWROOM READY</div>
       </div>
 
-      <h3>SELECT GAME MODE</h3>
-      <div id="modeGrid">
-        <button class="mode active" data-mode="OPEN WORLD">OPEN WORLD</button>
-        <button class="mode" data-mode="NIGHT DRIVE">NIGHT DRIVE</button>
-        <button class="mode" data-mode="DRIFT CHALLENGE">DRIFT CHALLENGE</button>
-      </div>
+      <button id="startGame" type="button">START DRIVE</button>
 
-      <button id="startGame">START DRIVING</button>
+      <div class="apk-bar">
+        <a
+          id="downloadApkBtn"
+          href="https://github.com/LAKSHYY262/World-Drive-Assets/releases/latest/download/world-drive.apk"
+          download
+        >
+          DIRECT APK DOWNLOAD
+        </a>
+      </div>
     </div>
 
-    <div class="footer">EXPLORE • DRIVE • EXPERIENCE</div>
+    <div class="footer">LAKSHYY262 • GITHUB PAGES BUILD</div>
   </div>
 
   <div id="gameCanvas"></div>
 
   <div id="gameUI" class="hidden">
     <div id="hud">
-      <div>
-        <div id="hudVehicle">The OG  !!</div>
-        <div id="hudMode">OPEN WORLD</div>
+      <div class="hud-left">
+        <div id="hudVehicle"><span class="no-break">The OG !!</span></div>
+        <div id="hudMode">FREE ROAM</div>
       </div>
 
       <div class="hudButtons">
-        <button id="garageBtn">GARAGE</button>
-        <button id="lightBtn">LIGHTS ON</button>
-        <button id="nightBtn">NIGHT MODE</button>
-        <button id="quitBtn">QUIT</button>
+        <button id="garageBtn" type="button">GARAGE</button>
+        <button id="lightsBtn" type="button">LIGHTS</button>
+        <button id="nightBtn" type="button">NIGHT</button>
+        <button id="pauseBtn" type="button">PAUSE</button>
+        <button id="quitBtn" type="button">QUIT</button>
       </div>
 
       <div id="speedBox">
-        <b id="speed">0</b>
+        <div id="speed">0</div>
         <span>KM/H</span>
       </div>
     </div>
 
     <div id="musicBox">
-      <div class="music-title">WORLD DRIVE RADIO</div>
-      <div id="trackName">No track playing</div>
+      <div class="music-title">RADIO</div>
+      <div id="trackName">Track 1</div>
       <div class="music-buttons">
-        <button id="musicPrev">PREV</button>
-        <button id="musicToggle">PLAY</button>
-        <button id="musicNext">NEXT</button>
+        <button id="prevTrack" type="button">PREV</button>
+        <button id="toggleMusic" type="button">PLAY</button>
+        <button id="nextTrack" type="button">NEXT</button>
       </div>
-      <input id="volume" type="range" min="0" max="1" step="0.05" value="0.5">
+      <input id="volume" type="range" min="0" max="1" step="0.05" value="0.5" />
     </div>
-    <audio id="music" preload="none"></audio>
 
     <div id="cameraControls">
-      <button class="cam active" data-camera="chase">CHASE</button>
-      <button class="cam" data-camera="hood">HOOD</button>
-      <button class="cam" data-camera="cockpit">COCKPIT</button>
+      <button class="cam active" data-cam="chase" type="button">CAM 1</button>
+      <button class="cam" data-cam="hood" type="button">CAM 2</button>
+      <button class="cam" data-cam="orbit" type="button">CAM 3</button>
     </div>
 
     <div id="driveControls">
       <div class="steering">
-        <button id="left">◀</button>
-        <button id="right">▶</button>
+        <button id="left" type="button" aria-label="Steer Left">◀</button>
+        <button id="right" type="button" aria-label="Steer Right">▶</button>
       </div>
 
       <div class="pedals">
-        <button id="brake">BRAKE</button>
-        <button id="accelerate">ACCELERATE</button>
-        <button id="nitro">NITRO</button>
-        <button id="drift">DRIFT</button>
+        <button id="brake" type="button">BRAKE</button>
+        <button id="accelerate" type="button">RACE</button>
+        <button id="nitro" type="button">NITRO</button>
+        <button id="drift" type="button">DRIFT</button>
       </div>
     </div>
 
-    <div id="helpText">
-      W A S D / ARROW KEYS • SHIFT NITRO • SPACE DRIFT
+    <div id="helpText">WASD / ARROWS • SPACE DRIFT • SHIFT NITRO • R RESPAWN</div>
+
+    <div id="pausePanel" class="hidden">
+      <h2>PAUSED</h2>
+      <button id="resumeBtn" type="button">RESUME</button>
+      <button id="respawnBtn" type="button">RESPAWN</button>
+      <button id="pauseGarageBtn" type="button">GARAGE</button>
+      <button id="pauseQuitBtn" type="button">MAIN MENU</button>
     </div>
   </div>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/js/loaders/GLTFLoader.js"></script>
-  <script src="./script.js"></script>
+  <audio id="music" preload="none"></audio>
+  <script type="module" src="script.js"></script>
 </body>
 </html>
