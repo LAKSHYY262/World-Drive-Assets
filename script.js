@@ -520,6 +520,7 @@ const BUILDINGS = [
     setupUI();
     setupKeyboard();
     setupTouchControls();
+    setupGarageButtons();
     setupMusic();
     unlockAudioOnGesture();
     $("shreeRadhaBadge")?.remove();
