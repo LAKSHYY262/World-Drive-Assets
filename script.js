@@ -1380,47 +1380,51 @@ const targetLength = isBike ? 2.8 : (isAuto ? 3.2 : 4.5);
     document.querySelectorAll('[data-nitro], [data-action="nitro"], .btn-nitro, .nitro-btn').forEach(el => bindElement(el, "nitro"));
   }
 function setupGarageButtons() {
-  const host = document.querySelector("#vehicleGrid, .vehicle-grid, #garageButtons")
-    || document.querySelector("[data-vehicle]")?.parentElement;
+  const host = document.getElementById("vehicleGrid");
   if (!host) return;
 
   host.innerHTML = "";
   Object.keys(VEHICLES).forEach(name => {
     const btn = document.createElement("button");
     btn.type = "button";
+    btn.className = "vehicle" + (name === selectedVehicle ? " active" : "");
+    btn.dataset.car = name;
     btn.textContent = name;
-    btn.dataset.vehicle = name;
-    btn.className = name === selectedVehicle ? "active selected" : "";
     btn.addEventListener("click", async () => {
-      host.querySelectorAll("button").forEach(b => b.classList.remove("active", "selected"));
-      btn.classList.add("active", "selected");
+      host.querySelectorAll("button").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
       await selectVehicle(name);
       updateShowroom(name);
+      const label = document.getElementById("showroomLabel");
+      if (label && VEHICLES[name]) label.textContent = `${name} — ${VEHICLES[name]}`;
     });
     host.appendChild(btn);
   });
 }
 
-function bindSteerButton(selectors, keyName) {
-  const els = selectors.map(s => document.querySelector(s)).filter(Boolean);
-  els.forEach(el => {
-    el.style.touchAction = "none";
-    const down = e => {
-      e.preventDefault();
-      touch[keyName] = true;
-      keys[keyName === "left" ? "ArrowLeft" : "ArrowRight"] = true;
-    };
-    const up = () => {
-      touch[keyName] = false;
-      keys[keyName === "left" ? "ArrowLeft" : "ArrowRight"] = false;
-    };
-    el.addEventListener("pointerdown", down, { passive: false });
-    ["pointerup", "pointercancel", "pointerleave", "lostpointercapture"].forEach(ev => {
-      el.addEventListener(ev, up);
-    });
+function bindSteerButton(id, keyName, arrowKey) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.style.touchAction = "none";
+
+  const down = e => {
+    e.preventDefault();
+    touch[keyName] = true;
+    keys[arrowKey] = true;
+  };
+  const up = () => {
+    touch[keyName] = false;
+    keys[arrowKey] = false;
+  };
+
+  el.addEventListener("pointerdown", down, { passive: false });
+  ["pointerup", "pointercancel", "pointerleave", "lostpointercapture"].forEach(ev => {
+    el.addEventListener(ev, up);
   });
 }
 
+bindSteerButton("left", "left", "arrowleft");
+bindSteerButton("right", "right", "arrowright");
 bindSteerButton(["#leftBtn", "#steerLeft", "[data-control='left']", "[data-action='left']"], "left");
 bindSteerButton(["#rightBtn", "#steerRight", "[data-control='right']", "[data-action='right']"], "right");
   function animate() {
